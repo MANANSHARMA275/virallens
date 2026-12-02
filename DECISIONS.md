@@ -8,3 +8,4 @@
 | 1 Dec 2026 | Try about 4,500 video links to get about 3,000 working videos | Some links are dead; check later whether dead links bias the data | Downloading everything |
 | 1 Dec 2026 | OrbStack instead of Docker Desktop | Uses less RAM on an 8 GB Mac; same Docker commands | Docker Desktop |
 | 2 Dec 2026 | Day 1 moves to Thu 3 Dec; finish Thu 17 Dec | Setup took longer than planned | Skipping setup steps |
+| 2 Dec 2026 | Treat ECR as a rank (0–1 percentile); main metric is Spearman correlation; simplest baseline is "always predict 0.5" | ECR distribution is uniform (each tenth holds about 10% of videos), with ties, which means the labels were rank-normalised | Treating ECR as a raw share of viewers |
