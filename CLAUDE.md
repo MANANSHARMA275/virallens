@@ -19,6 +19,7 @@ Explain things in simple, plain English.
   3. what each part does, in plain English,
   4. 3 questions Manan should be able to answer about it.
 - Never modify anything in data/raw/. Never commit data, .env or secrets.
+- Notebook outputs may show counts, statistics and charts, but never raw Titles, Descriptions or Download_links.
 - Use uv for packages (uv add <package>). Python 3.12. Code goes in src/virallens/.
 - The Mac has 8 GB RAM: avoid loading huge files at once; run one heavy process at a time.
 
