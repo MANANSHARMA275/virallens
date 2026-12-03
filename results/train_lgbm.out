@@ -1,0 +1,20 @@
+train 74,332 | val 15,930 | test 15,930
+lgbm_tabular                                  val SROCC 0.2558  PLCC 0.2671  MAE 0.2397  trees  216      3s
+lgbm_tabular+tfidf                            val SROCC 0.3475  PLCC 0.3685  MAE 0.2275  trees  481     52s
+lgbm_tabular+minilm                           val SROCC 0.3669  PLCC 0.3832  MAE 0.2260  trees  571    114s
+lgbm_tabular+tfidf+minilm                     val SROCC 0.3817  PLCC 0.3971  MAE 0.2243  trees  522    107s
+
+best feature set on val: lgbm_tabular+tfidf+minilm
+
+lgbm_tabular+tfidf+minilm|leaves=15           val SROCC 0.3842  PLCC 0.3977  MAE 0.2241  trees 1191    159s
+lgbm_tabular+tfidf+minilm|leaves=63           val SROCC 0.3834  PLCC 0.3983  MAE 0.2239  trees  393    161s
+lgbm_tabular+tfidf+minilm|lr=0.02             val SROCC 0.3882  PLCC 0.4044  MAE 0.2233  trees 2045    307s
+lgbm_tabular+tfidf+minilm|min_child=200       val SROCC 0.3777  PLCC 0.3921  MAE 0.2245  trees  774    119s
+lgbm_tabular+tfidf+minilm|feature_frac=0.5    val SROCC 0.3830  PLCC 0.3989  MAE 0.2239  trees  623    119s
+lgbm_tabular+tfidf+minilm|l2=10               val SROCC 0.3820  PLCC 0.3983  MAE 0.2236  trees  862    157s
+lgbm_tabular+tfidf+minilm|objective=xentropy  val SROCC 0.3827  PLCC 0.3989  MAE 0.2239  trees  586     94s
+lgbm_tabular+tfidf+minilm|objective=huber     val SROCC 0.3833  PLCC 0.3988  MAE 0.2223  trees 1225    205s
+lgbm_tabular+tfidf+minilm|tfidf=5k            val SROCC 0.3815  PLCC 0.3955  MAE 0.2243  trees  648    294s
+
+winner (val SROCC 0.3882): lgbm_tabular+tfidf+minilm|lr=0.02
+TEST: SROCC 0.394 [0.381, 0.407] | PLCC 0.410 [0.397, 0.423] | MAE 0.221 [0.219, 0.223]
