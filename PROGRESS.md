@@ -5,6 +5,10 @@
 - Day 1 / Task 0: first-look notebook (`notebooks/01_first_look.ipynb`); outputs show only Id and ECR.
 - Task 1 (part): downloader written (`src/virallens/data/download.py`), tested on 220 Snapchat links;
   Hugging Face mirror checked. Learning note: `docs/learn/01-downloads-and-dead-links.md`.
+- 3 Dec: decided to use the Hugging Face mirror (DECISIONS.md). `download.py` now has `--source hf|snap` (default hf).
+  HF 20-video test: 16/16 ok (4 already on disk). Full 4,500 run started.
+- Task 4: `src/virallens/data/ingest.py` writes data/parquet/train.parquet (106,192 rows, 11 columns) and
+  val.parquet (6,000 rows, 9 columns). Two runs give identical checksums. Note: `docs/learn/04-ingest-to-parquet.md`.
 
 ## Key numbers
 - train_data.csv: 106,192 rows; val_data.csv: 6,000 rows; no duplicate Ids; no Ids shared between files.
@@ -35,6 +39,12 @@
 - Mirror size: about 1.5-2.4 MB per video, so 4,500 videos is about 7-11 GB.
 - License: tcm03/SnapUGC says apache-2.0, but it is a third-party re-upload; the original dataset states no license.
   Treat as research use only.
+
+### Ingest (Task 4)
+- After cleaning: 37.4% of train rows have a title, 42.6% a description (3 whitespace-only titles became null).
+- No '#' anywhere in the text: the '#' signs were replaced by spaces. hashtag_count is estimated from that
+  spacing pattern: 30.8% of rows have at least one, max 22.
+- Title length (when present): median 48 characters, max 453.
 
 ## Problems found
 - About 2/3 of Snapchat links are dead, and more so for high-ECR videos (survivorship bias).
