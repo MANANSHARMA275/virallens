@@ -1,0 +1,15 @@
+version: 2
+
+# Sources: the clean Parquet files written by Python (ingest.py and video_meta.py).
+# dbt-duckdb reads them straight from disk; "external_location" says where.
+sources:
+  - name: parquet
+    meta:
+      external_location: "../data/parquet/{name}.parquet"
+    tables:
+      - name: train
+        description: Labelled training videos (one row per video), from ingest.py.
+      - name: val
+        description: Unlabelled validation videos (no ECR), from ingest.py.
+      - name: video_meta
+        description: ffprobe metadata for each downloaded, readable video, from video_meta.py.

@@ -1,0 +1,24 @@
+# dbt project for the ViralLens warehouse.
+# Run from this folder:  uv run dbt build
+name: virallens
+version: "1.0.0"
+profile: virallens   # which connection in profiles.yml to use
+
+model-paths: ["models"]
+test-paths: ["tests"]
+target-path: "target"      # compiled SQL and docs (not committed)
+clean-targets: ["target", "dbt_packages", "logs"]
+
+models:
+  virallens:
+    # Tables, not views: a view would keep a relative path to the Parquet files and
+    # break when the database is opened from another folder (dashboard, SQL practice).
+    +materialized: table
+    staging:
+      +schema: staging
+    marts:
+      +schema: marts
+
+flags:
+  # Don't send anonymous usage statistics to dbt Labs: nothing about this project leaves the Mac.
+  send_anonymous_usage_stats: false

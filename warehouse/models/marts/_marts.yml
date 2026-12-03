@@ -1,0 +1,42 @@
+version: 2
+
+models:
+  - name: fct_video_engagement
+    description: >
+      Grain: one row per labelled video (all 106,192 training Ids).
+      ECR plus simple text features and whether we downloaded the video.
+    columns:
+      - name: video_id
+        tests: [unique, not_null]
+      - name: ecr
+        description: Hook score, rank-normalised 0-1.
+        tests:
+          - not_null
+          - value_between:
+              arguments: {min_value: 0, max_value: 1}
+      - name: ecr_decile
+        description: 0 = lowest 10% of ECR ... 9 = highest 10%.
+      - name: is_downloaded
+        description: True if a readable video file exists for this Id.
+        tests: [not_null]
+
+  - name: dim_video_media
+    description: >
+      Grain: one row per downloaded, readable video (about 4,500).
+      Properties of the video file: duration, shape, audio.
+    columns:
+      - name: video_id
+        tests:
+          - unique
+          - not_null
+          # Every video we describe must be a labelled video.
+          - relationships:
+              arguments: {to: ref('fct_video_engagement'), field: video_id}
+      - name: duration_bucket
+        tests:
+          - accepted_values:
+              arguments: {values: ['0-10s', '10-20s', '20-30s', '30-45s', '45s+']}
+      - name: orientation
+        tests:
+          - accepted_values:
+              arguments: {values: ['vertical', 'horizontal', 'square']}
