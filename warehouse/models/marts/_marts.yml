@@ -40,3 +40,17 @@ models:
         tests:
           - accepted_values:
               arguments: {values: ['vertical', 'horizontal', 'square']}
+
+  - name: mart_decile_domain_stats
+    description: >
+      Grain: one row per (ecr_decile, link_domain). Summary computed by the Spark job.
+    tests:
+      - unique_pair:
+          arguments: {col_a: ecr_decile, col_b: link_domain}
+    columns:
+      - name: videos
+        tests: [not_null]
+      - name: mean_ecr
+        tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 1}

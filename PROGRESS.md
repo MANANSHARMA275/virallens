@@ -1,56 +1,44 @@
 # Progress
 
 ## Done
-- Day 0: project structure, Python setup, first decisions.
-- Day 1 / Task 0: first-look notebook (`notebooks/01_first_look.ipynb`); outputs show only Id and ECR.
-- Task 1 (part): downloader written (`src/virallens/data/download.py`), tested on 220 Snapchat links;
-  Hugging Face mirror checked. Learning note: `docs/learn/01-downloads-and-dead-links.md`.
-- 3 Dec: decided to use the Hugging Face mirror (DECISIONS.md). `download.py` now has `--source hf|snap` (default hf).
-  HF 20-video test: 16/16 ok (4 already on disk). Full 4,500 run started.
-- Task 4: `src/virallens/data/ingest.py` writes data/parquet/train.parquet (106,192 rows, 11 columns) and
-  val.parquet (6,000 rows, 9 columns). Two runs give identical checksums. Note: `docs/learn/04-ingest-to-parquet.md`.
+- Day 0-1: project setup; first-look notebook (Id and ECR only in outputs).
+- Task 1: downloader (`src/virallens/data/download.py`, `--source hf|snap`). 4,500 / 4,500 videos, 450 per decile,
+  0 failures, 6.47 GB (4,431 from the Hugging Face mirror, 69 from Snapchat links during testing).
+- Task 2 (A3): bias check (`bias_check.py`) and `docs/DATA_CARD.md`.
+- Task 3 (A2): ffprobe metadata (`video_meta.py`) -> data/parquet/video_meta.parquet.
+- Task 4: ingest to Parquet (`ingest.py`), idempotent (same checksums on re-run).
+- Task 5 (A4): `notebooks/02_eda.ipynb` with 5 findings.
+- Task 6 (A5): dbt + DuckDB warehouse (`warehouse/`), 6 models incl. the Spark mart, 30/30 tests pass, docs generated.
+- Task 7: 30 SQL practice questions + solutions, all run (`sql/`).
+- Task 8: Streamlit dashboard (`ui/dashboard.py`), 4 charts with computed findings; starts without errors.
+- B1: Spark job `spark_jobs/snapugc_stats.py` (on our own data; the YouTube archive refused automated access).
+- C1-C5: splits, evaluation with bootstrap CIs, MLflow + results/experiments.md, baselines, text features,
+  LightGBM (13 runs).
+
+## In progress / next
+- B2 Airflow `dags test`, C6 SHAP + quantiles, C7 main table, then Phase D (video features) and E.
 
 ## Key numbers
-- train_data.csv: 106,192 rows; val_data.csv: 6,000 rows; no duplicate Ids; no Ids shared between files.
-- ECR is uniform on 0-1 (rank-normalised); 544 rows (0.5%) are exactly 0.
-- Subset candidates: 4,500 Ids (450 per ECR decile, seed 42) in data/subset_candidates.csv.
+- train 106,192 / val_data 6,000 rows; no duplicate Ids; no Ids shared between files.
+- ECR: uniform rank; every value = k / 127,775; 544 zeros (0.51%); 104,375 distinct values.
+- Snapchat links: 67.5% dead in the 200-link test, 60% (decile 0) -> 90% (decile 9). Ok links mean ECR 0.422, dead 0.535.
+- Subset vs full train: mean ECR 0.497 vs 0.498, KS distance 0.005 (chance level 0.020); title/description/hashtag/domain
+  shares within 1 point.
+- Video metadata: 4,500 readable, 99.8% vertical, 5.0-73.8 s (median 9.6), all have audio, median 1 MB.
+- Splits (hash of Id, stratified): 74,332 / 15,930 / 15,930; video subset 3,136 / 683 / 681.
+- Spark: 106,192 rows, 0 duplicates, 10 partitions, 21 jobs / 40 stages, 11-59 s.
+- Baselines (test SROCC, 95% CI): always 0.5 n/a (MAE 0.252); mean by has_title 0.180 [0.165, 0.195];
+  mean by hashtag bucket 0.170 [0.154, 0.184].
+- LightGBM (text + simple features, 106k videos): best on val = tabular+TF-IDF+MiniLM, lr 0.02, val SROCC 0.388;
+  **test SROCC 0.394 [0.381, 0.407]**, PLCC 0.410 [0.397, 0.423], MAE 0.221 [0.219, 0.223].
 
-### Snapchat links (original Download_link)
-- 20-video test: 4 ok / 16 failed (20%).
-- 200-video test (20 per decile, new links): **65 ok / 135 failed (32.5%)**. Every failure was HTTP 404.
-- Success by ECR decile (0 = lowest hook ... 9 = highest), 20 tried each:
-  0: 40%, 1: 35%, 2: 40%, 3: 45%, 4: 30%, 5: 55%, 6: 25%, 7: 20%, 8: 25%, 9: 10%.
-- ECR of ok vs failed: ok mean 0.422 / median 0.414; failed mean 0.535 / median 0.542.
-- => Dead links are **biased**: high-hook videos disappear more often.
-
-### Hugging Face mirror (tcm03/SnapUGC, _0, _1, _2, _3)
-| Repo | .mp4 files | Ids in train | Ids in val |
-| --- | --- | --- | --- |
-| tcm03/SnapUGC | 9,873 | 9,737 | 0 |
-| tcm03/SnapUGC_0 | 30,374 | 26,529 | 1,491 |
-| tcm03/SnapUGC_1 | 30,372 | 26,552 | 1,492 |
-| tcm03/SnapUGC_2 | 30,372 | 26,559 | 1,491 |
-| tcm03/SnapUGC_3 | 30,372 | 26,552 | 1,526 |
-- 131,363 .mp4 files, 121,506 unique Ids. **All 106,192 train Ids are present (100%)**, about 10,619 per decile.
-  All 4,500 candidates are present.
-- 5 videos whose Snapchat link was dead (deciles 0, 2, 5, 7, 9) downloaded from the mirror; all 5 open in ffprobe
-  (5-58 s, 480 wide, video + audio).
-- 2 videos downloaded from both sources are identical (same duration, resolution, fps and size).
-- Mirror size: about 1.5-2.4 MB per video, so 4,500 videos is about 7-11 GB.
-- License: tcm03/SnapUGC says apache-2.0, but it is a third-party re-upload; the original dataset states no license.
-  Treat as research use only.
-
-### Ingest (Task 4)
-- After cleaning: 37.4% of train rows have a title, 42.6% a description (3 whitespace-only titles became null).
-- No '#' anywhere in the text: the '#' signs were replaced by spaces. hashtag_count is estimated from that
-  spacing pattern: 30.8% of rows have at least one, max 22.
-- Title length (when present): median 48 characters, max 453.
-
-## Problems found
-- About 2/3 of Snapchat links are dead, and more so for high-ECR videos (survivorship bias).
-- The mirror is unofficial (uploaded by a third party), so we rely on our own checks that its files match.
-- Hugging Face warns about unauthenticated requests (lower rate limits). A token is optional; not set.
-
-## Next task
-- Decide the video source (recommended: Hugging Face mirror), then download the 4,500 candidates
-  (Task 1, full run) and go on with Task 2 (bias check + data card).
+## Problems found (and what we did)
+- About 2/3 of Snapchat links dead, biased against high ECR -> use the HF mirror.
+- `.gitignore` pattern `data/` hid `src/virallens/data/` -> anchored to `/data/`.
+- Split with `train_test_split(random_state=42)` put 4,466 of 4,500 subset videos in train (same random sequence as the
+  subset sampling) -> split by hash of Id.
+- Java 17 is installed by Homebrew but not on PATH -> Spark job sets JAVA_HOME itself.
+- Spark couldn't resolve this Mac's hostname -> bind the driver to localhost.
+- MLflow 3 refuses a plain folder store -> local SQLite file in mlruns/.
+- LightGBM needed libomp -> `brew install libomp`.
+- YouTube Trending archive answers automated requests with HTTP 403 -> Spark job uses our own data.

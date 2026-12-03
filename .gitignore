@@ -13,3 +13,12 @@ __pycache__/
 .env
 mlruns/
 *.duckdb
+
+# Airflow lives in its own environment (its dependencies clash with ours)
+.venv-airflow/
+
+# Local Airflow home (metadata DB, logs)
+/.airflow/
+
+# Trained model files (never committed)
+/models/

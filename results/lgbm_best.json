@@ -1,0 +1,48 @@
+{
+  "config": {
+    "name": "lgbm_tabular+tfidf+minilm|lr=0.02",
+    "use_tfidf": true,
+    "use_minilm": true,
+    "tfidf_max_features": 20000,
+    "objective": "regression",
+    "learning_rate": 0.02,
+    "num_leaves": 31,
+    "min_child_samples": 50,
+    "feature_fraction": 0.8,
+    "lambda_l2": 1.0,
+    "extra": {}
+  },
+  "val": {
+    "srocc": 0.3882071929907346,
+    "plcc": 0.4043599482323608,
+    "mae": 0.22326509846484058
+  },
+  "test": {
+    "srocc": 0.3941040581250954,
+    "plcc": 0.41002623033930896,
+    "mae": 0.22129625490390542,
+    "srocc_lo": 0.38050178442537647,
+    "srocc_hi": 0.4072863765333808,
+    "plcc_lo": 0.3969814280981383,
+    "plcc_hi": 0.4228249846696673,
+    "mae_lo": 0.21910190106092783,
+    "mae_hi": 0.22348362859702403
+  },
+  "best_iteration": 2045,
+  "n_features": 16760,
+  "all_val_srocc": {
+    "lgbm_tabular": 0.25580761166954435,
+    "lgbm_tabular+tfidf": 0.3475352418753951,
+    "lgbm_tabular+minilm": 0.3668903840611992,
+    "lgbm_tabular+tfidf+minilm": 0.3816641812711312,
+    "lgbm_tabular+tfidf+minilm|leaves=15": 0.38419278502423826,
+    "lgbm_tabular+tfidf+minilm|leaves=63": 0.3833707103935115,
+    "lgbm_tabular+tfidf+minilm|lr=0.02": 0.3882071929907346,
+    "lgbm_tabular+tfidf+minilm|min_child=200": 0.3777229393892252,
+    "lgbm_tabular+tfidf+minilm|feature_frac=0.5": 0.3830151980972577,
+    "lgbm_tabular+tfidf+minilm|l2=10": 0.3820060816432025,
+    "lgbm_tabular+tfidf+minilm|objective=xentropy": 0.38270131498642496,
+    "lgbm_tabular+tfidf+minilm|objective=huber": 0.3832637574176623,
+    "lgbm_tabular+tfidf+minilm|tfidf=5k": 0.3814688979885734
+  }
+}

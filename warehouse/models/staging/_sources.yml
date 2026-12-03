@@ -13,3 +13,11 @@ sources:
         description: Unlabelled validation videos (no ECR), from ingest.py.
       - name: video_meta
         description: ffprobe metadata for each downloaded, readable video, from video_meta.py.
+
+  # Output of spark_jobs/snapugc_stats.py: Spark writes a folder of part files, so read them all.
+  - name: spark
+    meta:
+      external_location: "read_parquet('../data/spark/{name}/*.parquet')"
+    tables:
+      - name: decile_domain_stats
+        description: One row per (ecr_decile, link_domain), computed by Spark.
