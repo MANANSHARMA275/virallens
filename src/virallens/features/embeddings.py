@@ -22,6 +22,7 @@ import gc
 import io
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -39,6 +40,7 @@ CLIP_MODEL = "openai/clip-vit-base-patch32"
 WHISPER_MODEL = "mlx-community/whisper-base-mlx"
 HOOK_SECONDS = 3.0
 VIDEOS_PER_BATCH = 32   # 32 videos x 8 frames = 256 images per CLIP batch
+FRAME_WORKERS = 4       # parallel ffmpeg frame grabs (8 GB RAM: keep it small)
 
 
 # ---------------------------------------------------------------------------
@@ -66,6 +68,14 @@ def grab_frame(path: Path, t: float):
     if not data:
         raise ValueError(f"no frame at {t:.2f}s")
     return Image.open(io.BytesIO(data)).convert("RGB")
+
+
+def video_frames(path: Path):
+    """All 8 frames of one video, or the exception if it can't be read (so one bad video doesn't stop a batch)."""
+    try:
+        return [grab_frame(path, t) for t in frame_times(duration_of(path))]
+    except Exception as e:
+        return e
 
 
 def duration_of(path: Path) -> float:
@@ -122,18 +132,24 @@ def clip_pass(files: list[Path]) -> None:
     start = time.time()
     for b in range(0, len(todo), VIDEOS_PER_BATCH):
         batch, images, owners = todo[b: b + VIDEOS_PER_BATCH], [], []
-        for f in batch:
-            try:
-                frames = [grab_frame(f, t) for t in frame_times(duration_of(f))]
+        # Decoding frames is the slow part (9 ffmpeg/ffprobe calls per video), and it runs in separate
+        # ffmpeg processes, so 4 threads give real parallelism. pool.map keeps the videos in order.
+        with ThreadPoolExecutor(max_workers=FRAME_WORKERS) as pool:
+            results = list(pool.map(video_frames, batch))
+        for f, frames in zip(batch, results):
+            if isinstance(frames, Exception):  # unreadable video: log it, skip it
+                log_error(f.stem, "clip", frames)
+            else:
                 images += frames
                 owners.append(f.stem)
-            except Exception as e:  # unreadable video: log it, skip it
-                log_error(f.stem, "clip", e)
         if not images:
             continue
         with torch.no_grad():
             pix = proc(images=images, return_tensors="pt")["pixel_values"].to(dev)
             emb = model.get_image_features(pixel_values=pix)
+            # transformers 5 returns an output object whose pooler_output is the projected
+            # 512-number image embedding; older versions returned that tensor directly.
+            emb = getattr(emb, "pooler_output", emb)
             emb = torch.nn.functional.normalize(emb, dim=-1).cpu().numpy().reshape(len(owners), 8, -1)
         # Average the frame vectors, then re-normalise so every video vector has length 1.
         clip_all = emb.mean(axis=1)

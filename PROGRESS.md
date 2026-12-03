@@ -14,9 +14,13 @@
 - B1: Spark job `spark_jobs/snapugc_stats.py` (on our own data; the YouTube archive refused automated access).
 - C1-C5: splits, evaluation with bootstrap CIs, MLflow + results/experiments.md, baselines, text features,
   LightGBM (13 runs).
+- B2: Airflow DAG (`dags/virallens_pipeline.py`) passes `airflow dags test` (5 tasks, 260.6 s).
+- C6-C7: SHAP summary, quantile prediction ranges, `results/main_table.md`.
+- D1-D3: video and audio features (`video.py`, `audio.py`, `handcrafted.py`): 4,500 videos, 21 features, 0 errors, 1.9 h.
 
 ## In progress / next
-- B2 Airflow `dags test`, C6 SHAP + quantiles, C7 main table, then Phase D (video features) and E.
+- D4: CLIP + Whisper embeddings (`embeddings.py`) running on all 4,500 videos (about 5 h, resumable).
+- Then: near-duplicate check, FAISS similar-video search, Phase E (ablation, fusion, final comparison).
 
 ## Key numbers
 - train 106,192 / val_data 6,000 rows; no duplicate Ids; no Ids shared between files.
@@ -31,6 +35,9 @@
   mean by hashtag bucket 0.170 [0.154, 0.184].
 - LightGBM (text + simple features, 106k videos): best on val = tabular+TF-IDF+MiniLM, lr 0.02, val SROCC 0.388;
   **test SROCC 0.394 [0.381, 0.407]**, PLCC 0.410 [0.397, 0.423], MAE 0.221 [0.219, 0.223].
+- 80% quantile range: test coverage 77.2% [76.6%, 77.9%], mean width 0.70.
+- Handcrafted video/audio (train subset, Spearman with ECR): silence in first 3 s -0.18, seconds to first cut -0.16,
+  loudness in first 3 s +0.15, cuts +0.15.
 
 ## Problems found (and what we did)
 - About 2/3 of Snapchat links dead, biased against high ECR -> use the HF mirror.
@@ -42,3 +49,6 @@
 - MLflow 3 refuses a plain folder store -> local SQLite file in mlruns/.
 - LightGBM needed libomp -> `brew install libomp`.
 - YouTube Trending archive answers automated requests with HTTP 403 -> Spark job uses our own data.
+- Handcrafted extraction took 1.9 h, not the estimated 30-45 min (PySceneDetect is the slow part) -> it saved progress, so no harm.
+- transformers 5 changed CLIP's `get_image_features` to return an object -> use its `pooler_output`.
+- CLIP frame grabbing ran at 0.3 videos/s (8 ffmpeg calls in a row per video) -> 4 threads, 0.6 videos/s.
