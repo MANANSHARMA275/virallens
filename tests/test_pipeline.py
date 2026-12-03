@@ -141,3 +141,46 @@ def test_splits_do_not_depend_on_row_order():
     df = _fake_ids()
     shuffled = df.sample(frac=1, random_state=3)
     assert make_splits(df).equals(make_splits(shuffled))  # the hash, not the row position, decides
+
+
+# ---------------------------------------------------------------------------
+# Near-duplicates and similar-video search (synthetic unit vectors, no real data)
+# ---------------------------------------------------------------------------
+def _unit(rows):
+    v = np.asarray(rows, dtype=np.float32)
+    return np.ascontiguousarray(v / np.linalg.norm(v, axis=1, keepdims=True))
+
+
+def test_near_duplicate_pairs_finds_only_close_pairs():
+    from virallens.models.dedup import near_duplicate_pairs
+
+    # a and b point almost the same way (a repost); c points elsewhere.
+    vecs = _unit([[1, 0, 0], [1, 0.05, 0], [0, 1, 0]])
+    pairs = near_duplicate_pairs(["a", "b", "c"], vecs, threshold=0.97)
+    assert list(zip(pairs["a"], pairs["b"])) == [("a", "b")]  # each pair once, never a video with itself
+    assert pairs["cosine"].iloc[0] > 0.99
+
+
+def test_groups_link_chains_into_one_group():
+    from virallens.models.dedup import groups
+
+    # A~B and B~C should put A, B and C in one group even though A and C were never compared directly.
+    pairs = pd.DataFrame({"a": ["A", "B", "X"], "b": ["B", "C", "Y"], "cosine": [0.98] * 3})
+    g = groups(pairs)
+    assert g["A"] == g["B"] == g["C"]
+    assert g["X"] == g["Y"] != g["A"]
+
+
+def test_similar_excludes_the_query_and_sorts_by_similarity(monkeypatch):
+    from virallens.serving import similar as sim
+
+    ids = ["q", "near", "mid", "far"]
+    vecs = _unit([[1, 0], [0.99, 0.1], [0.7, 0.7], [0, 1]])
+    index = sim.build_index(ids, vecs)
+    # Use the in-memory index instead of reading files from data/index/.
+    monkeypatch.setattr(sim, "_loaded", lambda: (index, ids, {v: i for i, v in enumerate(ids)}))
+    result = sim.similar("q", k=2)
+    assert [vid for vid, _ in result] == ["near", "mid"]
+    assert result[0][1] > result[1][1]
+    with pytest.raises(KeyError):
+        sim.similar("not-a-video")
