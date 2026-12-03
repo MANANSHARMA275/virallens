@@ -1,0 +1,33 @@
+version: 2
+
+models:
+  - name: stg_train
+    description: "Grain: one row per labelled training video. Renamed and typed copy of train.parquet."
+    columns:
+      - name: video_id
+        tests: [unique, not_null]
+      - name: ecr
+        description: Hook score, rank-normalised to 0-1 (uniform, with ties).
+        tests:
+          - not_null
+          - value_between:
+              arguments: {min_value: 0, max_value: 1}
+      - name: ecr_decile
+        tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], quote: false}
+
+  - name: stg_val
+    description: "Grain: one row per unlabelled validation video. No ECR."
+    columns:
+      - name: video_id
+        tests: [unique, not_null]
+
+  - name: stg_video_meta
+    description: "Grain: one row per downloaded video that ffprobe could read."
+    columns:
+      - name: video_id
+        tests: [unique, not_null]
+      - name: duration_s
+        tests: [not_null]

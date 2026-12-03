@@ -1,0 +1,8 @@
+# Connection settings. DuckDB is a single local file, so there is no password here.
+virallens:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: ../data/warehouse.duckdb   # relative to warehouse/, where dbt is run
+      threads: 1                       # 8 GB Mac: one model at a time
