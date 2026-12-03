@@ -66,6 +66,8 @@ def log_experiment(name: str, model: str, feature_group: str, val: dict, test: d
     if not EXPERIMENTS_MD.exists():
         EXPERIMENTS_MD.write_text(HEADER)
     test_txt = fmt(test) if test else "-"
+    # "|" separates columns in a Markdown table, so it can't appear inside a cell.
+    name, takeaway = name.replace("|", " / "), takeaway.replace("|", "/")
     with open(EXPERIMENTS_MD, "a") as f:
         f.write(f"| {date.today().isoformat()} | {name} | {model} | {feature_group} | "
                 f"{fmt(val)} | {test_txt} | {takeaway} |\n")

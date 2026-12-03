@@ -1,0 +1,12 @@
+best config: lgbm_tabular+tfidf+minilm|lr=0.02
+family
+MiniLM text embedding (all 384)    0.3741
+TF-IDF words (all)                 0.0450
+title_word_count                   0.0150
+is_bolt_domain                     0.0106
+description_length                 0.0043
+title_length                       0.0042
+has_description                    0.0011
+hashtag_count                      0.0004
+has_title                          0.0003
+80% range coverage: val 0.767 | test 0.772 [0.766, 0.779] | mean width 0.704
