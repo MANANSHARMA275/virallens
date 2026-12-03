@@ -49,6 +49,6 @@
 - MLflow 3 refuses a plain folder store -> local SQLite file in mlruns/.
 - LightGBM needed libomp -> `brew install libomp`.
 - YouTube Trending archive answers automated requests with HTTP 403 -> Spark job uses our own data.
-- Handcrafted extraction took 1.9 h, not the estimated 30-45 min (PySceneDetect is the slow part) -> it saved progress, so no harm.
+- Handcrafted extraction took 1.9 h, not the estimated 30-45 min (about 6 s per video per worker; not profiled) -> it saved progress, so no harm.
 - transformers 5 changed CLIP's `get_image_features` to return an object -> use its `pooler_output`.
 - CLIP frame grabbing ran at 0.3 videos/s (8 ffmpeg calls in a row per video) -> 4 threads, 0.6 videos/s.
