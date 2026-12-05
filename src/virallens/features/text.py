@@ -54,6 +54,20 @@ def fit_tfidf(train_text: pd.Series, max_features: int = 20_000, min_df: int = 5
     return vec
 
 
+def features_matrix(tab: np.ndarray, texts, minilm: np.ndarray, tfidf):
+    """Tabular + TF-IDF + MiniLM, in the one column order the text model knows.
+
+    Lives here (not in models/text_model.py) because the app needs it too: the server image installs
+    only the serving packages, and importing the training module would pull in MLflow (seen 5 Dec: every
+    analysis in Docker failed with "No module named 'mlflow'")."""
+    from scipy import sparse
+
+    return sparse.hstack(
+        [sparse.csr_matrix(np.asarray(tab, np.float32)), tfidf.transform(texts), sparse.csr_matrix(minilm)],
+        format="csr",
+    )
+
+
 def device() -> str:
     import torch
 

@@ -28,11 +28,10 @@ from pathlib import Path
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
-from scipy import sparse
 from sklearn.model_selection import KFold
 
 from virallens.features.tabular import FEATURES as TABULAR
-from virallens.features.text import fit_tfidf
+from virallens.features.text import features_matrix, fit_tfidf  # features_matrix: shared with the app
 from virallens.models.evaluate import evaluate, evaluate_with_ci, fmt
 from virallens.models.train_lgbm import FEATURES_DIR, Config, load_frame
 
@@ -48,15 +47,6 @@ CONFIG = Config("text_final", use_tfidf=True, use_minilm=True, learning_rate=0.0
 def minilm_lookup() -> pd.DataFrame:
     emb = pd.read_parquet(FEATURES_DIR / "text_embeddings.parquet")
     return emb.set_index("Id")[[c for c in emb.columns if c.startswith("txt_")]]
-
-
-def features_matrix(tab: np.ndarray, texts, minilm: np.ndarray, tfidf):
-    """Tabular + TF-IDF + MiniLM, in the one column order the text model knows. Shared with the app
-    (serving/pipeline.py), so an upload's text-model input is built exactly like a training row's."""
-    return sparse.hstack(
-        [sparse.csr_matrix(np.asarray(tab, np.float32)), tfidf.transform(texts), sparse.csr_matrix(minilm)],
-        format="csr",
-    )
 
 
 def matrix(rows: pd.DataFrame, tfidf, emb: pd.DataFrame):
