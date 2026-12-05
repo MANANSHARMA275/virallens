@@ -125,7 +125,7 @@ function HeroPhone({ progress, reduced, mobile, halftone }: {
   });
   return (
     <group ref={ref} scale={mobile ? 0.6 : 1}>
-      <Phone video="/media/hook-loop.mp4" halftone={halftone} />
+      <Phone video="/media/hook-loop.mp4" poster="/media/hook-poster.jpg" still={reduced} halftone={halftone} />
     </group>
   );
 }

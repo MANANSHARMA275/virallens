@@ -26,9 +26,16 @@ mlruns/
 # Logs from long background jobs
 /logs/
 
-# Generated hero clip (self-made, but video files stay out of git until decided):
-# regenerate with `uv run python web/scripts/make_hero_clip.py`
-/web/public/media/*.mp4
+# Video files never go in git (dataset videos, uploads, test clips) ...
+*.mp4
+*.mov
+*.webm
+*.mkv
+*.avi
+# ... with ONE exception: the hero clip, our own code-drawn 4 s countdown (no dataset footage), needed
+# because Vercel and the Docker image build from the repo. Exactly this path, no wildcard; see DECISIONS.md.
+# Remake it with `uv run python web/scripts/make_hero_clip.py`. tests/test_repo_hygiene.py enforces this.
+!/web/public/media/hook-loop.mp4
 
 # Playwright MCP console logs
 .playwright-mcp/

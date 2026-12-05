@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-expressions -- the Playwright tool runs this file as one bare function expression */
 // Playwright screenshots of every section at desktop (1440 px) and mobile (390 px), plus a real
 // analysis and a compare run through the API the site points at (mock or real).
 // Run through the Playwright MCP tool (browser_run_code with this file). Before running, set OUT and
