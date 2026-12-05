@@ -1,5 +1,5 @@
 {
-  "placeholder": true,
+  "placeholder": false,
   "dataset": {
     "labelled_videos": 106192,
     "unlabelled_videos": 6000,
@@ -26,107 +26,107 @@
     "name": "LightGBM on title + description (all labelled videos)",
     "n_test": 15929,
     "srocc": {
-      "value": 0.3,
-      "lo": 0.25,
-      "hi": 0.35
+      "value": 0.383,
+      "lo": 0.369,
+      "hi": 0.396
     },
     "baseline_srocc": {
-      "value": 0.2,
-      "lo": 0.15,
-      "hi": 0.25
+      "value": 0.18,
+      "lo": 0.165,
+      "hi": 0.195
     }
   },
   "final": {
-    "choice": "E",
-    "name": "LightGBM: + CLIP (what it looks like)",
+    "choice": "F",
+    "name": "LightGBM on video + audio, text score, visual content (CLIP) and speech (Whisper)",
     "n": {
       "train": 3136,
       "val": 683,
       "test": 680
     },
     "srocc": {
-      "value": 0.3,
-      "lo": 0.25,
-      "hi": 0.35
+      "value": 0.595,
+      "lo": 0.538,
+      "hi": 0.643
     },
     "plcc": {
-      "value": 0.3,
-      "lo": 0.25,
-      "hi": 0.35
+      "value": 0.597,
+      "lo": 0.542,
+      "hi": 0.644
     },
     "mae": {
-      "value": 0.2,
-      "lo": 0.19,
-      "hi": 0.21
+      "value": 0.188,
+      "lo": 0.178,
+      "hi": 0.198
     },
     "range_coverage": {
-      "value": 0.8,
-      "lo": 0.77,
-      "hi": 0.83,
-      "raw": 0.75,
-      "width": 0.7
+      "value": 0.825,
+      "lo": 0.798,
+      "hi": 0.851,
+      "raw": 0.762,
+      "width": 0.68
     },
     "context": {
       "text_only": {
-        "value": 0.3,
-        "lo": 0.25,
-        "hi": 0.35
+        "value": 0.428,
+        "lo": 0.361,
+        "hi": 0.488
       },
       "handcrafted_only": {
-        "value": 0.3,
-        "lo": 0.25,
-        "hi": 0.35
+        "value": 0.378,
+        "lo": 0.312,
+        "hi": 0.439
       },
-      "always_half_mae": 0.25
+      "always_half_mae": 0.254
     },
-    "too_close_points": 5,
+    "too_close_points": 11,
     "same_creator": {
-      "n_far": 300,
-      "srocc_far": 0.3
+      "n_far": 596,
+      "srocc_far": 0.569
     }
   },
   "ablation": [
     {
       "group": "B",
       "label": "Text only (title + description)",
-      "value": 0.1,
-      "lo": 0.05,
-      "hi": 0.15
+      "value": 0.389,
+      "lo": 0.321,
+      "hi": 0.453
     },
     {
       "group": "C",
       "label": "Hand-made video + audio",
-      "value": 0.15000000000000002,
-      "lo": 0.1,
-      "hi": 0.2
+      "value": 0.381,
+      "lo": 0.313,
+      "hi": 0.447
     },
     {
       "group": "D",
       "label": "+ text score",
-      "value": 0.2,
-      "lo": 0.15000000000000002,
-      "hi": 0.25
+      "value": 0.487,
+      "lo": 0.424,
+      "hi": 0.542
     },
     {
       "group": "E",
       "label": "+ CLIP (what it looks like)",
-      "value": 0.25,
-      "lo": 0.2,
-      "hi": 0.30000000000000004
+      "value": 0.59,
+      "lo": 0.534,
+      "hi": 0.642
     },
     {
       "group": "F",
       "label": "+ Whisper (what is said)",
-      "value": 0.30000000000000004,
-      "lo": 0.25,
-      "hi": 0.35
+      "value": 0.598,
+      "lo": 0.543,
+      "hi": 0.647
     },
     {
       "group": "G",
       "label": "PyTorch fusion (all inputs)",
-      "value": 0.35,
-      "lo": 0.3,
-      "hi": 0.4
+      "value": 0.555,
+      "lo": 0.492,
+      "hi": 0.606
     }
   ]
 }

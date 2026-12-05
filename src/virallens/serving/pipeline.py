@@ -322,7 +322,7 @@ def analyze_video(path: str | Path, title: str | None = None, description: str |
     t0 = time.time()
     bundle = load_bundle()
     with tempfile.TemporaryDirectory() as tmp:
-        # Training-format copy first (480 px wide, <=30 fps, H.264/AAC); deleted with the temp folder.
+        # Training-format copy first (480 px wide, <=60 fps, H.264/AAC); deleted with the temp folder.
         video = normalize(path, tmp)
         feats = extract_features(video, title, description, uses_speech=bundle.meta["uses_speech"])
     row = model_row(feats, bundle)
@@ -352,7 +352,7 @@ def analyze_video(path: str | Path, title: str | None = None, description: str |
             "has_description": int(feats["tabular"]["has_description"]),
         },
         "model": {
-            "name": f"LightGBM: {bundle.meta['choice_label']}",
+            "name": bundle.meta["choice_name"],
             "test_srocc": round(test["srocc"], 3),
             "test_srocc_ci": [round(test["srocc_lo"], 3), round(test["srocc_hi"], 3)],
             "range_coverage": round(bundle.meta["metrics"]["range_test"]["coverage"], 3),
@@ -360,10 +360,10 @@ def analyze_video(path: str | Path, title: str | None = None, description: str |
         "warnings": warnings_for(h),
         "disclaimer": DISCLAIMER,
         "seconds": round(time.time() - t0, 1),
+        # Internal fields (the API strips every key starting with "_"):
         "_contrib": contrib,
-        "_too_close_points": bundle.meta[
-            "too_close_points"
-        ],  # used by compare(); the API strips fields starting with "_"
+        "_point": point,  # unrounded prediction, for the robustness test
+        "_too_close_points": bundle.meta["too_close_points"],  # used by compare_results()
     }
 
 
