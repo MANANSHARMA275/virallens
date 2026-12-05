@@ -1,5 +1,9 @@
 # 21. The website: scroll animation, 3D and shaders
 
+> **History note (6 Dec 2026):** this describes the FIRST website, one scroll-driven page. The redesign
+> replaced it with separate pages and no scroll animation, GSAP, Lenis or shaders (see `docs/DESIGN.md`
+> and `web/README.md`). The 3D ideas (react-three-fiber, a phone built in code, lazy loading) still apply.
+
 The website (`web/`) is a Next.js app. Most of it is ordinary HTML and CSS. Three extra ideas make it feel
 "alive": **scroll-driven animation**, **3D in the browser**, and **shaders**. Here is each one in plain words.
 

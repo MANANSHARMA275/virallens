@@ -123,7 +123,8 @@ body {
   .link {
     color: var(--fg);
     text-decoration: underline;
-    text-decoration-color: var(--line);
+    /* 45% of the text colour: visible on both surfaces (the line colour vanished on graphite) */
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
     text-underline-offset: 3px;
     transition: text-decoration-color 0.2s var(--ease-out);
   }

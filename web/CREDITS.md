@@ -9,22 +9,23 @@ All three are self-hosted by `next/font/google` at build time (the browser never
 
 | Font | Used for | Licence | Source |
 | --- | --- | --- | --- |
-| Anton (Vernon Adams) | giant display headlines | SIL Open Font License 1.1 | https://fonts.google.com/specimen/Anton |
-| Instrument Serif (Instrument) | editorial text | SIL Open Font License 1.1 | https://fonts.google.com/specimen/Instrument+Serif |
-| JetBrains Mono (JetBrains) | numbers, labels, data | SIL Open Font License 1.1 | https://fonts.google.com/specimen/JetBrains+Mono |
+| Schibsted Grotesk (Schibsted) | interface and headings | SIL Open Font License 1.1 | https://fonts.google.com/specimen/Schibsted+Grotesk |
+| Source Serif 4 (Adobe) | body text of the research pages | SIL Open Font License 1.1 | https://fonts.google.com/specimen/Source+Serif+4 |
+| IBM Plex Mono (IBM) | numbers and timecodes | SIL Open Font License 1.1 | https://fonts.google.com/specimen/IBM+Plex+Mono |
 
-The hero clip generator (`scripts/make_hero_clip.py`) downloads Anton and JetBrains Mono from the
-google/fonts GitHub repository (same OFL licence) to draw its frames.
+The example clip generator (`scripts/make_hero_clip.py`) downloads Schibsted Grotesk and IBM Plex Mono from
+the google/fonts GitHub repository (same OFL licence) to draw its frames.
 
 ## Assets made for this project
 
 | Asset | How it was made |
 | --- | --- |
-| `public/media/hook-loop.mp4`, `hook-poster.jpg` | Drawn frame by frame by `scripts/make_hero_clip.py` (Pillow + NumPy), encoded with ffmpeg |
-| The 3D phone | Built in code: drei `RoundedBox` body and notch, a plane for the screen (`src/components/three/Phone.tsx`) |
-| Halftone, scan, particle and glow effects | Hand-written GLSL shaders (`src/components/three/shaders.ts`) |
+| `public/media/countdown.mp4`, `countdown-poster.jpg` | A made-up 6-second "3, 2, 1, Go" countdown, drawn frame by frame and given beeps by `scripts/make_hero_clip.py` (Pillow + NumPy), encoded with ffmpeg. No dataset footage. |
+| `src/data/example-report.json` | The real API's analysis of that made-up clip |
+| The 3D phone | Built in code: drei `RoundedBox` body and notch, a rounded plane for the screen (`src/components/three/Phone.tsx`) |
 | Studio lighting / reflections | drei `Lightformer` rectangles rendered into an environment map in the browser (no HDR file) |
-| Charts and diagrams | Hand-written SVG, drawn from `src/data/site.json` (exported from `results/`) |
+| Timelines, filmstrips, waveforms | Made in your browser from your own video (`src/lib/media.ts`: video + canvas, Web Audio) |
+| Charts and diagrams | HTML and CSS, drawn from `src/data/site.json` (exported from `results/`) |
 
 ## Open-source libraries
 
@@ -34,9 +35,6 @@ google/fonts GitHub repository (same OFL licence) to draw its frames.
 | Tailwind CSS | MIT |
 | three.js, three-stdlib | MIT |
 | @react-three/fiber, @react-three/drei | MIT |
-| GSAP (incl. ScrollTrigger) | GSAP Standard "No Charge" licence (free, including commercial use, since GSAP 3.13) |
-| Lenis | MIT |
-| Motion (formerly Framer Motion) | MIT |
 
 ## Data shown on the site
 

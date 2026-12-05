@@ -192,7 +192,7 @@ export default function CompareTool() {
         {(["a", "b"] as const).map((s) => (
           <div key={s}>
             <p className="mb-1 text-sm text-muted">{NAME[s]}</p>
-            <FilePick id={`compare-${s}`} file={files[s]} onFile={choose(s)} disabled={busy} />
+            <FilePick id={`compare-${s}`} label={`${NAME[s]} video file`} file={files[s]} onFile={choose(s)} disabled={busy} />
           </div>
         ))}
 

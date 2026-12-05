@@ -11,14 +11,16 @@ and three tips. You can also compare two edits of the same video.
 > A research demo, not a guarantee. It was trained on Snapchat Spotlight videos only; it gives no
 > per-platform score (TikTok, Reels, Shorts).
 
-![A real analysis: score, 80% range, top reasons and tips](docs/screenshots/milestone-b-analyze-result.png)
+![The home page: the made-up countdown clip on a 3D phone, with its first 5 seconds on a timeline](docs/screenshots/home.png)
 
-| Results section (ablation) | Compare two edits | Phone |
+| A real analysis | Compare two edits | Phone |
 | --- | --- | --- |
-| ![Results](docs/screenshots/milestone-b-results.png) | ![Compare result](docs/screenshots/desktop-compare-result.png) | ![Phone result](docs/screenshots/mobile-analyze-result.png) |
+| ![Analysis: score with its 80% range, timeline with the first cut and silent stretches, reasons](docs/screenshots/analyze-result.png) | ![Compare: one playhead through both edits and a verdict by the 12-point rule](docs/screenshots/compare-result.png) | ![Phone analysis](docs/screenshots/mobile-analyze-result.png) |
 
-*The top image and the Results section are from the real app (5 Dec). The compare and phone screenshots
-are from an earlier milestone and show placeholder numbers.*
+![The research write-up: the ablation, with the app's model highlighted](docs/screenshots/research-ablation.png)
+
+*All screenshots are from the real app and model (6 Dec 2026). Every clip in them is made up (a coded
+countdown and a plain colour clip), never a dataset video. Remake them with `web/scripts/screenshots.js`.*
 
 ## Results
 

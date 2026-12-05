@@ -147,13 +147,25 @@
     17 `web/scripts/screenshots.js` waits until nothing moves (fonts, counters at `data-final`, animations,
     SVG transforms) and its last shot of a section is the section's end; the dead-links chart now plays once
     on view instead of following the scroll. 49 screenshots -> ~/Desktop/final-screens.zip.
+- Website redesign (6 Dec, D0-D6; backend, model and API contract unchanged). D0 `docs/DESIGN.md` (concept,
+  tokens with checked contrast, banned list). D1 shell: graphite tool pages and paper reading pages, nav with an
+  Analyze | Compare switch, one-line footer, routes /, /analyze, /compare, /research, /about, /model-card,
+  cross-fade page changes. D2 /analyze: controls left, report right; the first-5-seconds timeline made in the
+  browser (filmstrip from video + canvas, waveform from Web Audio, silence by the server's -40 dB rule, markers
+  from API values, draggable playhead), score with its 80% band, SHAP bars with signs, tips linked to reasons,
+  similar-video stats, small print. D3 home: a made-up countdown clip on the 3D phone with the timeline in sync,
+  an example report (the API's real analysis of that clip). D4 /compare: two timelines, one playhead, verdict by
+  the 12-point rule. D5 /research (all of the old Data, Results and Limits text, 4 figures, 5 problem stories),
+  /about, /model-card (MODEL_CARD.md copied into web/ by `web_data`, staleness test). D6 QA: Lighthouse mobile
+  performance / accessibility 100/100 on / and /analyze (92/100 on /compare, 100/100 on the paper pages);
+  contrast scan of 832 text elements in 8 page states, none below AA; no sideways scroll at 390 px;
+  35 screenshots -> ~/Desktop/final-screens-v2.zip. gsap and motion removed; the one allowed video is now
+  `web/public/media/countdown.mp4`.
 ## In progress / next
-- LONG RUN 6 (P1-P7) is pushed (CI green on 2f0c3cb). The website review is committed locally. Next, for
-  Manan: push it, then deploy (deploy/README.md sections 1-10), ending with the parity test on the server.
+- The website redesign (D0-D6) is committed locally. Next, for Manan: push it, then deploy the API and worker
+  (deploy/README.md) and the website on Vercel.
+- Manan: add your LinkedIn URL in `web/src/lib/links.ts` (the About page hides the link while it is empty).
 - Optional later: data/videos can be deleted once the parity kit has been built for the server (not deleted).
-- The P7 check: ruff + 67 fast tests pass; web lint, typecheck and production build pass; a fresh clone with
-  CI's exact install (`uv sync --frozen --no-default-groups --group dev`) passes (66 passed, 1 skipped: the
-  model bundle isn't in git). 30 screenshots (8 sections x 1440 + 390 px) -> ~/Desktop/final-screens.zip.
 
 ## Key numbers
 - train 106,192 / val_data 6,000 rows; no duplicate Ids; no Ids shared between files.
@@ -294,3 +306,18 @@ Numbered in the order they happened. *Learning* = the lesson to remember.
     hook". The old check only caught ADDED numbers. -> rephrasings must keep every number of the rule-based
     tips, else the rules are used; rules stay the server default. *Learning:* test a guard against what the
     model actually does, not only what you feared it would do; some failures (meaning flips) have no cheap check.
+31. Invisible colours from Tailwind's `@theme inline` (6 Dec): hand-written CSS read `var(--color-muted)`,
+    `--color-panel` and so on, but `inline` theme variables are put straight into the utility classes and
+    never defined, so the waveform, the disabled button and the form fields had no colour. -> component CSS
+    reads the surface variables (`--muted`, `--panel`, ...) instead. *Learning:* check a computed style in the
+    browser when something is "just not there"; a missing CSS variable fails silently.
+32. A 3D canvas that never appeared (6 Dec): the hero's `<video ref={el => ...}>` made a new function every
+    render, so React detached and re-attached the element 60 times a second while the clip played, and the
+    canvas that depends on it kept unmounting. -> a stable `useCallback` ref, and the hero in its own
+    component so the playhead clock re-renders only that part. *Learning:* an inline callback ref runs on
+    every render; make it stable when anything depends on it.
+33. 8.6 s of blocked main thread on phones (6 Dec): Lighthouse scored the home page 64 because the looping clip
+    re-rendered the whole timeline (10 frames, a 250-line waveform) every frame on a slow CPU. -> the timeline's
+    fixed parts are memoised, and phones see the poster instead of autoplay (as the brief said): 100.
+    *Learning:* measure on a throttled phone profile; a desktop never shows this.
+
