@@ -35,39 +35,57 @@ function Metric({ label, value, lo, hi, note, fmt = (v: number) => v.toFixed(3) 
   );
 }
 
-/** Ablation: VALIDATION Spearman per input set, bars with 95% bootstrap whiskers (test is scored once,
- * for the chosen model only, so the comparison between rows lives on the validation videos).
+/** Ablation: VALIDATION Spearman per input set (where every choice was made), bars with 95% bootstrap
+ * whiskers; each row's test Spearman is written under its label, so everything that was measured is shown.
  * HTML, not SVG: an SVG shrinks its text with the screen (unreadable on a phone), while HTML rows can put
  * the long labels above the bars on small screens and beside them on large ones. */
 function Ablation() {
   const rows = [...site.ablation].sort((a, b) => b.value - a.value);
-  const max = Math.max(0.6, ...rows.map((r) => r.hi));
+  // Room on the right for the value label that sits at the end of each whisker.
+  const max = Math.max(0.8, ...rows.map((r) => r.hi + 0.2));
   const pos = (v: number) => (Math.max(0, v) / max) * 100;
   const chosen = site.final.choice;
   const ticks = [0, 0.2, 0.4, 0.6].filter((t) => t <= max);
-  const track = "relative h-6 flex-1";
-  const valueCol = "w-[7.5rem] shrink-0";
+  const ci = (r: { lo: number; hi: number }) => `[${r.lo.toFixed(3)}, ${r.hi.toFixed(3)}]`;
   return (
     <div role="img" aria-labelledby="abl-title" aria-describedby="abl-desc">
       <p id="abl-title" className="sr-only">Ablation: validation Spearman correlation by input set</p>
       <p id="abl-desc" className="sr-only">
-        {rows.map((r) => `${r.label}: ${r.value} (95% CI ${r.lo} to ${r.hi})`).join("; ")}
+        {rows
+          .map((r) => `${r.label}: validation ${r.value} ${ci(r)}, test ${r.test.value} ${ci(r.test)}`)
+          .join("; ")}
       </p>
-      <ul aria-hidden="true" className="space-y-5 md:space-y-3">
+      <ul aria-hidden="true" className="space-y-6 md:space-y-4">
         {rows.map((r) => {
           const hit = r.group === chosen;
           return (
-            <li key={r.group} className="grid gap-2 md:grid-cols-[16rem_1fr] md:items-center md:gap-6">
-              <span className={`text-lg leading-tight md:text-right ${hit ? "text-accent" : "text-paper"}`}>{r.label}</span>
-              <div className="flex items-center gap-3">
-                <div className={track}>
-                  {ticks.map((t) => (
-                    <span key={t} className="absolute inset-y-[-6px] w-px bg-paper/10" style={{ left: `${pos(t)}%` }} />
-                  ))}
-                  <div className="abl-bar absolute inset-y-0 left-0 rounded-[3px]" style={{ width: `${pos(r.value)}%`, background: hit ? "#d4ff3a" : "#3a3a40" }} />
-                  <div className="abl-ci absolute top-1/2 h-[2px] -translate-y-1/2 bg-paper" style={{ left: `${pos(r.lo)}%`, width: `${pos(r.hi) - pos(r.lo)}%` }} />
-                </div>
-                <span className={`abl-ci num text-sm text-muted ${valueCol}`}>
+            <li key={r.group} className="grid gap-2 md:grid-cols-[17rem_1fr] md:items-center md:gap-6">
+              <span className="md:text-right">
+                <span className={`block text-lg leading-tight ${hit ? "text-accent" : "text-paper"}`}>
+                  {r.label}
+                  {hit && <span className="label ml-2 text-accent">the app</span>}
+                </span>
+                <span className="num mt-1 block text-sm text-muted">
+                  test {r.test.value.toFixed(3)} {ci(r.test)}
+                </span>
+              </span>
+              <div className="relative h-7">
+                {ticks.map((t) => (
+                  <span key={t} className="absolute inset-y-[-6px] w-px bg-paper/10" style={{ left: `${pos(t)}%` }} />
+                ))}
+                <div
+                  className="abl-bar absolute inset-y-0 left-0 rounded-[3px]"
+                  style={{ width: `${pos(r.value)}%`, background: hit ? "#d4ff3a" : "#3a3a40" }}
+                />
+                <div
+                  className="abl-ci absolute top-1/2 h-[2px] -translate-y-1/2 bg-paper"
+                  style={{ left: `${pos(r.lo)}%`, width: `${pos(r.hi) - pos(r.lo)}%` }}
+                />
+                {/* The value at the end of its bar (after the whisker, so the two never overlap). */}
+                <span
+                  className={`abl-ci num absolute top-1/2 -translate-y-1/2 pl-2 text-sm whitespace-nowrap ${hit ? "text-accent" : "text-paper"}`}
+                  style={{ left: `${pos(r.hi)}%` }}
+                >
                   {r.value.toFixed(3)}
                   <Ph />
                 </span>
@@ -76,17 +94,14 @@ function Ablation() {
           );
         })}
       </ul>
-      <div aria-hidden="true" className="mt-3 grid md:grid-cols-[16rem_1fr] md:gap-6">
+      <div aria-hidden="true" className="mt-3 grid md:grid-cols-[17rem_1fr] md:gap-6">
         <span className="hidden md:block" />
-        <div className="flex gap-3">
-          <div className={`${track} h-5`}>
-            {ticks.map((t) => (
-              <span key={t} className="num absolute -translate-x-1/2 text-sm text-muted" style={{ left: `${pos(t)}%` }}>
-                {t.toFixed(1)}
-              </span>
-            ))}
-          </div>
-          <span className={valueCol} />
+        <div className="relative h-5">
+          {ticks.map((t) => (
+            <span key={t} className="num absolute -translate-x-1/2 text-sm text-muted" style={{ left: `${pos(t)}%` }}>
+              {t.toFixed(1)}
+            </span>
+          ))}
         </div>
       </div>
     </div>
@@ -99,7 +114,7 @@ const BOXES = [
   { id: "redis", x: 560, y: 40, w: 180, label: "Queue", sub: "Redis" },
   { id: "worker", x: 800, y: 40, w: 180, label: "Worker", sub: "Celery · models" },
   { id: "pg", x: 560, y: 190, w: 180, label: "Jobs", sub: "Postgres" },
-  { id: "llm", x: 800, y: 190, w: 180, label: "Tips", sub: "rules · optional LLM" },
+  { id: "llm", x: 800, y: 190, w: 180, label: "Tips: rule-based", sub: "(local LLM optional)" },
   { id: "data", x: 20, y: 340, w: 200, label: "SnapUGC", sub: "106k labels · 4.5k videos" },
   { id: "wh", x: 290, y: 340, w: 200, label: "Warehouse", sub: "Spark · dbt · DuckDB" },
   { id: "feat", x: 560, y: 340, w: 180, label: "Features", sub: "CLIP · audio · MiniLM" },
@@ -215,8 +230,17 @@ export default function Results() {
     <section ref={ref} id="results" className="relative border-t border-line py-28 md:py-40" aria-labelledby="results-title">
       <SectionIntro index="06" label="Results" id="results-title" title={<>Honest numbers</>}>
         <p>
-          Every model was chosen on a validation set and scored once on videos it had never seen. Brackets are 95%
-          bootstrap confidence intervals.
+          Every model was chosen on a validation set. The test set was looked at twice: first for the speech
+          model ({site.final.test_looks[0].srocc.toFixed(3)}
+          <Ph />
+          ), then for the model the app uses after speech proved impossible to reproduce on the server (
+          {site.final.test_looks[1].srocc.toFixed(3)}
+          <Ph />
+          ). Both are reported; see the{" "}
+          <a href="#limits" className="underline decoration-accent underline-offset-4 hover:text-paper">
+            honest limits
+          </a>
+          . Brackets are 95% bootstrap confidence intervals.
         </p>
       </SectionIntro>
 
@@ -237,7 +261,7 @@ export default function Results() {
           <h3 className="display text-[clamp(2.2rem,3.5vw,3.4rem)]">What actually predicts a hook?</h3>
           <p className="mt-6 text-lg leading-snug text-paper/80">
             Ablation: each row adds one kind of information, scored on the same {F.n.val}
-            <Ph /> validation videos. The highlighted bar is what the app uses. Whiskers show the 95% interval:
+            <Ph /> validation videos. The highlighted bar (E) is what the app uses. Whiskers show the 95% interval:
             where they overlap, the difference may be luck.
           </p>
           <p className="mt-6 text-lg leading-snug text-paper/80">
@@ -265,7 +289,10 @@ export default function Results() {
         </div>
         <figure className="abl-wrap md:col-span-8">
           <Ablation />
-          <figcaption className="label mt-3">Validation Spearman correlation, higher is better</figcaption>
+          <figcaption className="label mt-3">
+            Bars: validation Spearman (where every choice was made), with 95% whiskers. Under each label: the same
+            model on the test set. Higher is better.
+          </figcaption>
         </figure>
       </div>
 

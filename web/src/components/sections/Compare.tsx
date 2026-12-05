@@ -10,6 +10,7 @@ import Dropzone from "@/components/ui/Dropzone";
 import { BigNumber, RangeBar } from "@/components/ui/ResultView";
 import SectionIntro from "@/components/ui/SectionIntro";
 import { ApiError, compare, type CompareResult, type JobStatus, waitForJob } from "@/lib/api";
+import { compareHeadline } from "@/lib/compare";
 import { useReducedMotion } from "@/lib/hooks";
 import { useObjectUrl } from "@/lib/useObjectUrl";
 
@@ -70,6 +71,20 @@ export default function Compare() {
       </SectionIntro>
 
       <form onSubmit={submit} className="mx-auto mt-16 max-w-[1400px] px-6 md:px-10">
+        {/* The verdict sits ABOVE the stage, never on top of the phones. */}
+        <AnimatePresence>
+          {c && (
+            <motion.p
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="display mb-6 text-center text-[clamp(2rem,4.5vw,4rem)]"
+              aria-live="polite"
+            >
+              {compareHeadline(c)}
+            </motion.p>
+          )}
+        </AnimatePresence>
         <div className="relative h-[380px] md:h-[520px]">
           <LazyCanvas
             className="absolute inset-0"
@@ -89,18 +104,6 @@ export default function Compare() {
               ]}
             />
           </LazyCanvas>
-          <AnimatePresence>
-            {c && (
-              <motion.p
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0 }}
-                className="display pointer-events-none absolute inset-x-0 top-2 text-center text-[clamp(2rem,4.5vw,4rem)]"
-              >
-                {c.too_close ? "Too close to call" : `Edit ${c.winner?.toUpperCase()} wins`}
-              </motion.p>
-            )}
-          </AnimatePresence>
         </div>
 
         <div className="mt-8 grid gap-6 md:grid-cols-2">

@@ -10,8 +10,8 @@ It predicts how well a short video's first seconds hold viewers, as "better than
 Spotlight videos", with an 80% range, the top reasons and tips, from the video file and its caption.
 
 **2. What is the target, and why is it a hard one?**
-ECR from SnapUGC: the share of viewers who keep watching past the start, given as a rank (uniform from 0
-to 1). It depends on who saw the video and when, not only on the video, so a lot of it can't be predicted.
+ECR (engagement continuation rate) from SnapUGC: how likely a viewer is to watch past the first 5 seconds,
+measured over 2,000+ viewers per video and given as a rank (uniform from 0 to 1). It depends on who saw the video and when, not only on the video, so a lot of it can't be predicted.
 
 **3. Where did the data come from, and what went wrong?**
 SnapUGC's `train_data.csv` (106,192 labelled videos). 67.5% of the Snapchat links were dead, and more

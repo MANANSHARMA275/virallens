@@ -61,7 +61,9 @@ export default function Hero() {
             yPercent: -18,
             scale: 1.1,
             filter: "blur(10px)",
-            opacity: 0.08,
+            // Not all the way to 0: the headline stays as a dim backdrop until the next section arrives,
+            // so the hand-over never shows an empty black screen.
+            opacity: 0.25,
             ease: "none",
           });
           gsap.to(".hero-copy", {
@@ -77,7 +79,7 @@ export default function Hero() {
   }, [reduced]);
 
   return (
-    <section ref={section} className="relative h-[175svh]" aria-labelledby="hero-title">
+    <section ref={section} className="relative h-[140svh]" aria-labelledby="hero-title">
       <div className="sticky top-0 h-[100svh] min-h-[620px] overflow-hidden">
         <div className="grid-lines pointer-events-none absolute inset-0 opacity-60" />
         {mobile && <div className="halftone pointer-events-none absolute inset-0 opacity-70" />}
@@ -116,8 +118,8 @@ export default function Hero() {
           </h1>
           <div className="hero-copy mt-8 grid gap-6 md:mt-10 md:grid-cols-12">
             <p className="max-w-xl text-xl leading-snug text-paper/85 md:col-span-6 md:text-2xl">
-              Most viewers decide whether to keep watching in the opening seconds. ViralLens predicts how your
-              opening compares with real short videos, <em>before</em> you post.
+              Many viewers swipe away in the first seconds. ViralLens predicts how your opening compares with
+              real Snapchat Spotlight videos, <em>before</em> you post.
             </p>
             <div className="flex flex-wrap items-end gap-3 md:col-span-6 md:justify-end">
               <a href="#analyze" className="btn btn-accent">

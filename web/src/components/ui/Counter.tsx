@@ -63,7 +63,8 @@ export default function Counter({
 
   return (
     <>
-      <span ref={el} className={`num ${className}`}>
+      {/* data-final: lets the screenshot script wait until the count-up has reached its end value. */}
+      <span ref={el} className={`num ${className}`} data-final={format(value)}>
         {format(value)}
       </span>
       {placeholder && <Ph />}

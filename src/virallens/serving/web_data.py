@@ -32,6 +32,13 @@ LINK_TEST = {
 }
 
 
+# What really happened to each tested model, said on the chart itself (rows F and G use Whisper speech).
+ROW_LABELS = {
+    "F": "+ Whisper speech: tried, dropped (not reproducible on the server)",
+    "G": "PyTorch fusion incl. Whisper: tried, dropped",
+}
+
+
 def ci(d: dict, metric: str = "srocc") -> dict:
     return {"value": round(d[metric], 3), "lo": round(d[f"{metric}_lo"], 3), "hi": round(d[f"{metric}_hi"], 3)}
 
@@ -43,6 +50,8 @@ def main() -> None:
     text = json.loads((RESULTS / "text_model.json").read_text())
     base = json.loads((RESULTS / "baselines.json").read_text())
     final = json.loads((RESULTS / "final.json").read_text())
+    report = json.loads((RESULTS / "report_all.json").read_text())["rows"]  # val + test for every row
+    robust = json.loads((RESULTS / "robustness.json").read_text())
     t, r = final["test"], final["range"]
 
     site = {
@@ -84,10 +93,28 @@ def main() -> None:
                 "n_far": final["same_creator_check"]["far_from_train"]["n"],
                 "srocc_far": round(final["same_creator_check"]["far_from_train"]["srocc"], 3),
             },
+            # The test set was looked at twice: first for F (speech), then for E after speech turned out
+            # not to be reproducible on the server (DECISIONS.md, 5 Dec). Both results are reported.
+            "test_looks": [
+                {"group": "F", "srocc": round(report["F"]["test"]["srocc"], 3)},
+                {"group": "E", "srocc": round(report["E"]["test"]["srocc"], 3)},
+            ],
+            # Phone re-exports of val videos, scored by the app vs the originals (tests/test_robustness.py).
+            "robustness": {
+                "n": robust["n"],
+                "spearman": round(robust["spearman"], 3),
+                "mean_shift_points": round(robust["mean_abs_diff"] * 100, 1),
+            },
         },
-        # Ablation rows are compared on VALIDATION (test is scored once, for three models only).
+        # The chart compares rows on VALIDATION (that's where choices were made); each row's test score is
+        # shown next to it, so the reader sees everything that was really measured.
         "ablation": [
-            {"group": k, "label": a["label"], **ci(a["val"])}
+            {
+                "group": k,
+                "label": ROW_LABELS.get(k, a["label"]),
+                **ci(a["val"]),
+                "test": ci(report[k]["test"]),
+            }
             for k, a in final["ablation"].items()
             if "srocc" in a["val"]
         ],
@@ -100,7 +127,7 @@ def placeholder() -> dict:
     the real facts. Everything is labelled "placeholder" on the site while this flag is true."""
     m = {"value": 0.3, "lo": 0.25, "hi": 0.35}
     rows = ["Text only (title + description)", "Hand-made video + audio", "+ text score",
-            "+ CLIP (what it looks like)", "+ Whisper (what is said)", "PyTorch fusion (all inputs)"]  # fmt: skip
+            "+ CLIP (what it looks like)", ROW_LABELS["F"], ROW_LABELS["G"]]  # fmt: skip
     return {
         "placeholder": True,
         "dataset": {
@@ -127,6 +154,8 @@ def placeholder() -> dict:
             "context": {"text_only": m, "handcrafted_only": m, "always_half_mae": 0.25},
             "too_close_points": 5,
             "same_creator": {"n_far": 300, "srocc_far": 0.3},
+            "test_looks": [{"group": "F", "srocc": 0.3}, {"group": "E", "srocc": 0.3}],
+            "robustness": {"n": 20, "spearman": 0.9, "mean_shift_points": 1.0},
         },
         "ablation": [
             {
@@ -135,6 +164,7 @@ def placeholder() -> dict:
                 "value": 0.1 + 0.05 * i,
                 "lo": 0.05 + 0.05 * i,
                 "hi": 0.15 + 0.05 * i,
+                "test": m,
             }  # fmt: skip
             for i, label in enumerate(rows)
         ],

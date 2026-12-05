@@ -127,10 +127,29 @@
   section 10: the parity kit (`python -m virallens.parity_kit build`, 10 val videos, 15 MB) copied to the
   server, the parity test run there, then the kit deleted on both machines (command tested here: 5 passed,
   mean 0.0047); section 11: push with `git -c credential.helper= push origin main` and a token.
-
+- Website review (6 Dec, mentor's 17 items on the milestone-a screenshots), checked against the current site:
+  - MUST 1 Results: "scored once" replaced by "the test set was looked at twice" (F 0.595, then E 0.609), with
+    a link to the honest limits. 2 Hook score = SnapUGC ECR (probability of watching past the first 5 s, over
+    2,000+ viewers, released as a rank) in the hero/problem/data copy, README, MODEL_CARD, DATA_CARD,
+    INTERVIEW_PREP, learn/14. 3 "Most viewers decide..." -> "Many viewers swipe away in the first seconds"
+    (site + rule-based tip). 4 Ablation: Whisper rows "tried, dropped (not reproducible on the server)", E
+    highlighted (it already was) and tagged "the app", test value + CI under every label. 5 Compare headline
+    follows the 12-point rule (`web/src/lib/compare.ts` + 3 node tests in CI; backend boundary test 11 vs 12).
+    6 Diagram: "Tips: rule-based (local LLM optional)"; Features already had no Whisper. 7 15,929 test /
+    15,930 val: already right everywhere. 8 Honest limits: same creator (0.581 on 596 videos), test set looked
+    at twice, no silent videos, Whisper dropped, re-encoding robustness (n 20, 1.5 points, Spearman 0.991).
+  - VISUAL 9 display line-height 0.95. 10 compare verdict above the phones. 11 "P%" -> an example "79".
+    12 phone Problem cards: already fine since P4 (lite mode). 13 contrast scan of all 209 text elements at
+    both widths: lowest 5.93:1 (was: dimmed diagram labels 1.46, disabled buttons 2.66, inactive steps).
+    14 solid nav band + scroll-margin: every nav target's heading lands below the nav. 15 dead-links chart:
+    yellow line removed, each bar labelled; ablation values at the bar ends. 16 hero 175 -> 140svh, Problem
+    230 -> 190svh, How 420 -> 320svh, hero headline stays dimly visible: no empty frame left.
+    17 `web/scripts/screenshots.js` waits until nothing moves (fonts, counters at `data-final`, animations,
+    SVG transforms) and its last shot of a section is the section's end; the dead-links chart now plays once
+    on view instead of following the scroll. 49 screenshots -> ~/Desktop/final-screens.zip.
 ## In progress / next
-- LONG RUN 6 (P1-P7) finished on 6 Dec; all commits are local. Next, for Manan: push (deploy/README.md section
-  11), then deploy (sections 1-10, needs your AWS and Vercel accounts), ending with the parity test on the server.
+- LONG RUN 6 (P1-P7) is pushed (CI green on 2f0c3cb). The website review is committed locally. Next, for
+  Manan: push it, then deploy (deploy/README.md sections 1-10), ending with the parity test on the server.
 - Optional later: data/videos can be deleted once the parity kit has been built for the server (not deleted).
 - The P7 check: ruff + 67 fast tests pass; web lint, typecheck and production build pass; a fresh clone with
   CI's exact install (`uv sync --frozen --no-default-groups --group dev`) passes (66 passed, 1 skipped: the

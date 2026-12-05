@@ -83,6 +83,21 @@
     "same_creator": {
       "n_far": 596,
       "srocc_far": 0.581
+    },
+    "test_looks": [
+      {
+        "group": "F",
+        "srocc": 0.595
+      },
+      {
+        "group": "E",
+        "srocc": 0.609
+      }
+    ],
+    "robustness": {
+      "n": 20,
+      "spearman": 0.991,
+      "mean_shift_points": 1.5
     }
   },
   "ablation": [
@@ -91,42 +106,72 @@
       "label": "Text only (title + description)",
       "value": 0.389,
       "lo": 0.321,
-      "hi": 0.453
+      "hi": 0.453,
+      "test": {
+        "value": 0.428,
+        "lo": 0.361,
+        "hi": 0.488
+      }
     },
     {
       "group": "C",
       "label": "Hand-made video + audio",
       "value": 0.381,
       "lo": 0.313,
-      "hi": 0.447
+      "hi": 0.447,
+      "test": {
+        "value": 0.378,
+        "lo": 0.312,
+        "hi": 0.439
+      }
     },
     {
       "group": "D",
       "label": "+ text score",
       "value": 0.487,
       "lo": 0.424,
-      "hi": 0.542
+      "hi": 0.542,
+      "test": {
+        "value": 0.508,
+        "lo": 0.446,
+        "hi": 0.564
+      }
     },
     {
       "group": "E",
       "label": "+ CLIP (what it looks like)",
       "value": 0.59,
       "lo": 0.534,
-      "hi": 0.642
+      "hi": 0.642,
+      "test": {
+        "value": 0.609,
+        "lo": 0.55,
+        "hi": 0.659
+      }
     },
     {
       "group": "F",
-      "label": "+ Whisper (what is said)",
+      "label": "+ Whisper speech: tried, dropped (not reproducible on the server)",
       "value": 0.598,
       "lo": 0.543,
-      "hi": 0.647
+      "hi": 0.647,
+      "test": {
+        "value": 0.595,
+        "lo": 0.538,
+        "hi": 0.643
+      }
     },
     {
       "group": "G",
-      "label": "PyTorch fusion (all inputs)",
+      "label": "PyTorch fusion incl. Whisper: tried, dropped",
       "value": 0.555,
       "lo": 0.492,
-      "hi": 0.606
+      "hi": 0.606,
+      "test": {
+        "value": 0.585,
+        "lo": 0.534,
+        "hi": 0.637
+      }
     }
   ]
 }

@@ -42,7 +42,8 @@ export default function HowItWorks() {
           .addLabel("model")
           .fromTo(".hw-flow", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1, stagger: 0.1 }, "model")
           .from(".hw-core", { scale: 0, opacity: 0, svgOrigin: "930 320", duration: 1 }, "model+=0.3")
-          .to(".hw-signal", { opacity: 0.25, duration: 0.6 }, "model+=0.8")
+          // dim the shapes once they have "gone into" the model; the labels stay readable
+          .to(".hw-signal rect, .hw-signal path", { opacity: 0.25, duration: 0.6 }, "model+=0.8")
           .addLabel("score")
           .from(".hw-score", { y: 40, opacity: 0, stagger: 0.12, duration: 1 }, "score")
           .from(".hw-range", { scaleX: 0, transformOrigin: "0% 50%", duration: 1 }, "score+=0.2");
@@ -65,7 +66,7 @@ export default function HowItWorks() {
   }, [reduced]);
 
   return (
-    <section ref={section} id="how" className={reduced ? "relative py-32" : "relative h-[420svh]"} aria-labelledby="how-title">
+    <section ref={section} id="how" className={reduced ? "relative py-32" : "relative h-[320svh]"} aria-labelledby="how-title">
       <div className={reduced ? "" : "sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden"}>
         <div className="mx-auto grid w-full max-w-[1400px] gap-10 px-6 md:grid-cols-12 md:px-10">
           <div className="md:col-span-4">
@@ -79,15 +80,22 @@ export default function HowItWorks() {
               {STEPS.map((s, i) => (
                 <li
                   key={s.title}
-                  className={`border-l pl-5 transition-[opacity,border-color] duration-500 ${
-                    reduced || i === step ? "border-accent opacity-100" : "border-line opacity-35"
+                  className={`border-l pl-5 transition-[color,border-color] duration-500 ${
+                    reduced || i === step ? "border-accent" : "border-line"
                   }`}
                   aria-current={!reduced && i === step ? "step" : undefined}
                 >
                   <p className="label">
                     <span className="text-accent">0{i + 1}</span> {s.title}
                   </p>
-                  <p className="mt-2 text-lg leading-snug text-paper/85">{s.text}</p>
+                  {/* Inactive steps are dimmed by colour, not opacity, so they stay readable (7:1, WCAG AA). */}
+                  <p
+                    className={`mt-2 text-lg leading-snug transition-colors duration-500 ${
+                      reduced || i === step ? "text-paper/90" : "text-muted"
+                    }`}
+                  >
+                    {s.text}
+                  </p>
                 </li>
               ))}
             </ol>
@@ -167,10 +175,10 @@ export default function HowItWorks() {
 
               {/* 4. the score */}
               <text className="hw-score" x="1180" y="260" textAnchor="end" fill="#ece9e2" fontFamily="var(--font-display)" fontSize="120">
-                P%
+                79
               </text>
               <text className="hw-score" x="1180" y="295" textAnchor="end" fill="#9a9a93" fontFamily="var(--font-mono)" fontSize="15">
-                HOOK PERCENTILE
+                HOOK PERCENTILE · EXAMPLE
               </text>
               <rect x="1040" y="330" width="140" height="6" rx="3" fill="#2a2a30" />
               <rect className="hw-range" x="1070" y="330" width="80" height="6" rx="3" fill="#d4ff3a" />

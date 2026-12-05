@@ -73,7 +73,7 @@ on its own (|r| below 0.2), so the model has to combine them.
 | Reading correlation as cause | Silent starts *go with* a lower ECR; they may not *cause* it. |
 
 ## 6. Interview questions
-1. **Why compute features for the first 3 seconds separately?** ECR measures whether people keep watching past the start, so the start should matter most. The data agrees: first-3s silence is the strongest single feature.
+1. **Why compute features for the first 3 seconds separately?** ECR measures whether people keep watching past the first 5 seconds, so the start should matter most. The data agrees: first-3s silence is the strongest single feature.
 2. **Why multiprocessing rather than threads here?** Most of the Python work (numpy, PySceneDetect, librosa) holds Python's GIL, so threads would mostly take turns. Separate processes run truly in parallel.
 3. **Why greyscale, 128 px, 5 fps?** Motion, cuts and brightness don't need colour or full resolution. It's about 100x less data, so it's faster and uses little memory.
 4. **One video's `loudness_db_rest` is missing. Should you fill it with 0?** No: 0 dB means "very loud". Leave it as NaN; LightGBM handles missing values by learning which side of a split they go to.

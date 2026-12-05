@@ -60,7 +60,8 @@ html.lenis body {
   .display {
     font-family: var(--font-display);
     text-transform: uppercase;
-    line-height: 0.86;
+    /* 0.95, not tighter: below ~0.9 the lines of a multi-line heading touch (seen on phones). */
+    line-height: 0.95;
     letter-spacing: -0.01em;
   }
   /* Small monospace labels: section numbers, units, captions */
@@ -104,8 +105,10 @@ html.lenis body {
   .btn-accent:hover:not(:disabled) {
     transform: translateY(-2px);
   }
+  /* "Off" by colour, not by fading the whole button: grey text on a dark fill stays readable (about 6:1). */
   .btn-accent:disabled {
-    opacity: 0.4;
+    background: #1d1d21;
+    color: var(--color-muted);
     cursor: not-allowed;
   }
   .btn-ghost {
@@ -127,7 +130,7 @@ html.lenis body {
     transition: border-color 0.3s;
   }
   .field::placeholder {
-    color: #6e6e69;
+    color: #8f8f88; /* 6:1 on ink: placeholder text still has to be readable (WCAG AA 4.5:1) */
   }
   .field:focus {
     outline: none;
@@ -211,4 +214,10 @@ html.lenis body {
   to {
     transform: translateY(400%);
   }
+}
+
+/* Jumping to a section from the nav: stop its heading below the nav band, not under it. */
+section[id],
+footer[id] {
+  scroll-margin-top: 5rem;
 }

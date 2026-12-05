@@ -23,7 +23,8 @@
   uses held-out parts of train.
 
 ## What ECR means
-- ECR is the "hook score": how well a video keeps viewers past the first seconds.
+- ECR (engagement continuation rate) is the "hook score": the probability that a viewer watches past the first
+  **5 seconds**, measured over 2,000+ viewers per video (SnapUGC paper, arXiv 2410.00289).
 - It is **rank-normalised to 0-1**, not a raw share of viewers:
   - the distribution is flat: each tenth of the range holds about 10% of videos (largest gap from uniform 8.8% of a 0.05 band);
   - every value is a whole number divided by **127,775**, i.e. a rank among ~127,775 videos

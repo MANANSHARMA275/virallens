@@ -10,7 +10,7 @@ import { mulberry32 } from "./random";
 import Studio from "./Studio";
 
 /**
- * "Most viewers decide in the first seconds": an arc of phones. As you scroll, most of them tumble
+ * "Many viewers swipe away in the first seconds": an arc of phones. As you scroll, most of them tumble
  * and fall away; the few that held attention stay and light up.
  *
  * Instancing: ONE geometry and ONE material drawn `count` times in a single draw call, each copy with

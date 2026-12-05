@@ -15,7 +15,6 @@ const H = 420;
 const PAD = { l: 90, r: 20, t: 30, b: 60 }; // l: room for "100%" at the larger mobile text size
 const x = (i: number) => PAD.l + ((W - PAD.l - PAD.r) / 10) * (i + 0.5);
 const y = (v: number) => PAD.t + (H - PAD.t - PAD.b) * (1 - v);
-const LINE = D.dead_by_decile.map((v, i) => `${i ? "L" : "M"}${x(i)} ${y(v)}`).join(" ");
 
 export default function DataStory() {
   const ref = useRef<HTMLElement>(null);
@@ -27,10 +26,11 @@ export default function DataStory() {
     if (reduced) return;
     return onGsap(({ gsap }) => {
       const ctx = gsap.context(() => {
-        const st = { trigger: ".dead-chart", start: "top 75%", end: "bottom 55%", scrub: 0.5 };
-        gsap.from(".dead-bar", { scaleY: 0, transformOrigin: "50% 100%", stagger: 0.08, ease: "none", scrollTrigger: st });
-        gsap.fromTo(".dead-line", { strokeDashoffset: 1 }, { strokeDashoffset: 0, ease: "none", scrollTrigger: st });
-        gsap.from(".dead-dot", { scale: 0, transformOrigin: "50% 50%", stagger: 0.08, ease: "none", scrollTrigger: st });
+        // Plays once when the chart comes into view (not tied to scroll position), so the chart is never
+        // left half-drawn on screen, like the ablation chart in Results.
+        const st = { trigger: ".dead-chart", start: "top 75%" };
+        gsap.from(".dead-bar", { scaleY: 0, transformOrigin: "50% 100%", stagger: 0.08, duration: 1.2, ease: "expo.out", scrollTrigger: st });
+        gsap.from(".dead-value", { opacity: 0, stagger: 0.08, delay: 0.5, duration: 0.6, scrollTrigger: st });
       }, ref);
       return () => ctx.revert();
     });
@@ -46,7 +46,8 @@ export default function DataStory() {
     <section ref={ref} id="data" className="relative border-t border-line py-28 md:py-40" aria-labelledby="data-title">
       <SectionIntro index="03" label="The data" id="data-title" title={<>The links that died<br />were the good ones</>}>
         <p>
-          Each video comes with a hook score measured on real Snapchat viewers. But when we tested{" "}
+          Each video comes with a hook score from real Snapchat viewers: how likely they were to watch past the
+          first 5 seconds, as a rank among the dataset&apos;s videos. But when we tested{" "}
           {D.links_tested}
           <Ph /> download links, most were dead, and the stronger the hook, the more likely the link had
           died.
@@ -80,10 +81,20 @@ export default function DataStory() {
             {D.dead_by_decile.map((v, i) => (
               <rect key={i} className="dead-bar" x={x(i) - 26} y={y(v)} width="52" height={y(0) - y(v)} fill="#d4ff3a" fillOpacity={0.12 + v * 0.35} />
             ))}
-            <path className="dead-line" d={LINE} pathLength={1} strokeDasharray="1" fill="none" stroke="#d4ff3a" strokeWidth="3" />
+            {/* Each bar says its own value (the earlier yellow line repeated the bars without a label). */}
             {D.dead_by_decile.map((v, i) => (
               <g key={i}>
-                <circle className="dead-dot" cx={x(i)} cy={y(v)} r="6" fill="#d4ff3a" />
+                <text
+                  className="dead-value"
+                  x={x(i)}
+                  y={y(v) - 10}
+                  textAnchor="middle"
+                  fill="#ece9e2"
+                  fontSize={(fs === 1 ? 15 : 13) * fs}
+                  fontFamily="var(--font-mono)"
+                >
+                  {Math.round(v * 100)}%
+                </text>
                 <text x={x(i)} y={H - PAD.b + 28} textAnchor="middle" fill="#9a9a93" fontSize={14 * fs} fontFamily="var(--font-mono)">
                   {i + 1}
                 </text>
