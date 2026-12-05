@@ -30,12 +30,36 @@ def tiny_video(tmp_path_factory):
     """4-second vertical video: 2 s black then 2 s white (a hard cut at 2 s), with a 440 Hz tone."""
     path = tmp_path_factory.mktemp("vid") / "tiny.mp4"
     cmd = [
-        "ffmpeg", "-v", "error", "-y",
-        "-f", "lavfi", "-i", "color=c=black:s=180x320:d=2:r=30",
-        "-f", "lavfi", "-i", "color=c=white:s=180x320:d=2:r=30",
-        "-f", "lavfi", "-i", "sine=frequency=440:duration=4",
-        "-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0[v]",
-        "-map", "[v]", "-map", "2:a", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(path),
+        "ffmpeg",
+        "-v",
+        "error",
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=black:s=180x320:d=2:r=30",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=white:s=180x320:d=2:r=30",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=4",
+        "-filter_complex",
+        "[0:v][1:v]concat=n=2:v=1:a=0[v]",
+        "-map",
+        "[v]",
+        "-map",
+        "2:a",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-shortest",
+        str(path),
     ]
     subprocess.run(cmd, check=True)
     return path
@@ -45,8 +69,24 @@ def tiny_video(tmp_path_factory):
 def silent_video(tmp_path_factory):
     """2-second video with no audio track at all."""
     path = tmp_path_factory.mktemp("vid") / "silent.mp4"
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=180x320:d=2:r=30",
-                    "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)], check=True)
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=gray:s=180x320:d=2:r=30",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            str(path),
+        ],
+        check=True,
+    )
     return path
 
 
@@ -55,11 +95,11 @@ def silent_video(tmp_path_factory):
 def test_video_features_on_tiny_video(tiny_video):
     f = video_features(tiny_video)
     assert f["duration_s"] == pytest.approx(4.0, abs=0.2)
-    assert f["is_vertical"] == 1                          # 180 wide x 320 tall
-    assert f["cuts"] == 1                                 # black -> white
+    assert f["is_vertical"] == 1  # 180 wide x 320 tall
+    assert f["cuts"] == 1  # black -> white
     assert f["seconds_to_first_cut"] == pytest.approx(2.0, abs=0.2)
     assert f["cuts_first3s"] == 1
-    assert f["brightness_first3s"] < f["brightness"]      # the hook is mostly black, the end white
+    assert f["brightness_first3s"] < f["brightness"]  # the hook is mostly black, the end white
 
 
 def test_motion_is_zero_for_still_frames_and_positive_for_change():
@@ -67,7 +107,7 @@ def test_motion_is_zero_for_still_frames_and_positive_for_change():
     moving = np.stack([np.full((10, 10), v, dtype=np.uint8) for v in (0, 255, 0, 255)])
     assert motion(still) == 0.0
     assert motion(moving) == pytest.approx(1.0)
-    assert motion(still[:1]) == 0.0                       # one frame: nothing to compare
+    assert motion(still[:1]) == 0.0  # one frame: nothing to compare
 
 
 # --- audio features ------------------------------------------------------------------------
@@ -75,8 +115,8 @@ def test_motion_is_zero_for_still_frames_and_positive_for_change():
 def test_audio_features_on_tone(tiny_video):
     a = audio_features(tiny_video)
     assert a["has_audio"] == 1
-    assert a["silence_share"] < 0.1                       # a constant tone is never silent
-    assert abs(a["loudness_jump_db"]) < 3                 # same loudness in the hook and the rest
+    assert a["silence_share"] < 0.1  # a constant tone is never silent
+    assert abs(a["loudness_jump_db"]) < 3  # same loudness in the hook and the rest
 
 
 @needs_ffmpeg
@@ -113,8 +153,9 @@ def test_bootstrap_interval_contains_point_estimate():
 # --- splits ------------------------------------------------------------------------------
 def _fake_ids(n=5000):
     rng = np.random.default_rng(1)
-    return pd.DataFrame({"Id": [f"{i:032x}" for i in rng.integers(0, 2**62, n)],
-                         "ecr_decile": np.repeat(np.arange(10), n // 10)})
+    return pd.DataFrame(
+        {"Id": [f"{i:032x}" for i in rng.integers(0, 2**62, n)], "ecr_decile": np.repeat(np.arange(10), n // 10)}
+    )
 
 
 def test_splits_have_no_overlap_and_right_sizes():
@@ -132,7 +173,7 @@ def test_splits_have_no_overlap_and_right_sizes():
 def test_splits_are_stratified_and_reproducible():
     df = _fake_ids()
     a, b = make_splits(df), make_splits(df)
-    assert a.equals(b)                                    # same input, same split
+    assert a.equals(b)  # same input, same split
     per = a.merge(df, on="Id").groupby(["ecr_decile", "split"]).size().unstack()
     assert (per["train"] / per.sum(axis=1)).between(0.69, 0.71).all()
 
@@ -157,7 +198,7 @@ def test_near_duplicate_pairs_finds_only_close_pairs():
     # a and b point almost the same way (a repost); c points elsewhere.
     vecs = _unit([[1, 0, 0], [1, 0.05, 0], [0, 1, 0]])
     pairs = near_duplicate_pairs(["a", "b", "c"], vecs, threshold=0.97)
-    assert list(zip(pairs["a"], pairs["b"])) == [("a", "b")]  # each pair once, never a video with itself
+    assert list(zip(pairs["a"], pairs["b"], strict=True)) == [("a", "b")]  # each pair once, never a video with itself
     assert pairs["cosine"].iloc[0] > 0.99
 
 

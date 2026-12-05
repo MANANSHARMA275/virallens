@@ -30,19 +30,21 @@ import pandas as pd
 from virallens.data.ingest import SCHEMA, clean
 from virallens.features import embeddings as emb
 from virallens.features.audio import audio_features
+from virallens.features.pca import apply_pcas
 from virallens.features.tabular import SERVING_FEATURES
 from virallens.features.tabular import build as build_tabular
 from virallens.features.text import combined_text, embed
 from virallens.features.text import load_model as load_minilm
 from virallens.features.video import video_features
-from virallens.features.pca import apply_pcas
 
 ROOT = Path(__file__).resolve().parents[3]
 MODEL_DIR = Path(os.environ.get("VIRALLENS_MODEL_DIR", ROOT / "models" / "serving"))
 N_REASONS, N_SIMILAR = 5, 5
 
-DISCLAIMER = ("Trained on Snapchat Spotlight short videos (SnapUGC). A research demo, not a guarantee. "
-              "It does not give separate scores for Instagram, TikTok or YouTube.")
+DISCLAIMER = (
+    "Trained on Snapchat Spotlight short videos (SnapUGC). A research demo, not a guarantee. "
+    "It does not give separate scores for Instagram, TikTok or YouTube."
+)
 
 
 # ---------------------------------------------------------------------------
@@ -51,11 +53,11 @@ DISCLAIMER = ("Trained on Snapchat Spotlight short videos (SnapUGC). A research 
 @dataclass
 class Bundle:
     meta: dict
-    point: object       # lightgbm.Booster for the predicted hook
-    q10: object         # ... for the 10th percentile
-    q90: object         # ... for the 90th percentile
+    point: object  # lightgbm.Booster for the predicted hook
+    q10: object  # ... for the 10th percentile
+    q90: object  # ... for the 90th percentile
     pcas: dict
-    index: object       # faiss index over the subset's CLIP vectors
+    index: object  # faiss index over the subset's CLIP vectors
     stats: pd.DataFrame  # one row per indexed video: decile, duration, cuts, audio (no Ids)
 
 
@@ -106,17 +108,24 @@ def text_table(title: str | None, description: str | None) -> pd.DataFrame:
     In SnapUGC every '#' was replaced by a space ("#beach #diving" -> " beach  diving"), and the hashtag
     counter looks for exactly that pattern. So we do the same to the user's text before cleaning.
     """
+
     def as_dataset(t):
         return None if t is None else t.replace("#", " ")
 
-    raw = pd.DataFrame({"Id": ["upload"], "Title": [as_dataset(title)], "Description": [as_dataset(description)],
-                        "Download_link": [None]}).astype({c: SCHEMA[c] for c in ("Id", "Title", "Description",
-                                                                                 "Download_link")})
+    raw = pd.DataFrame(
+        {
+            "Id": ["upload"],
+            "Title": [as_dataset(title)],
+            "Description": [as_dataset(description)],
+            "Download_link": [None],
+        }
+    ).astype({c: SCHEMA[c] for c in ("Id", "Title", "Description", "Download_link")})
     return clean(raw)
 
 
-def extract_features(path: str | Path, title: str | None = None, description: str | None = None,
-                     uses_speech: bool = False) -> dict:
+def extract_features(
+    path: str | Path, title: str | None = None, description: str | None = None, uses_speech: bool = False
+) -> dict:
     """Every raw feature for one video, computed exactly as in training. Raises if the video can't be read."""
     path = Path(path)
     hand = {**video_features(path), **audio_features(path)}
@@ -135,17 +144,28 @@ def extract_features(path: str | Path, title: str | None = None, description: st
 
     asr, has_speech = np.zeros_like(txt), 0
     if uses_speech:
-        transcript = emb.transcribe(path)["transcript"]  # never returned or stored: only its embedding
+        # Same function as training: no sound or a Whisper error -> empty transcript -> zero embedding.
+        transcript = emb.speech_or_empty(path)["transcript"]  # never returned or stored: only its embedding
         asr = embed([transcript], model=minilm())[0]
         has_speech = int(len(transcript) > 0)
-    return {"handcrafted": hand, "tabular": tab, "txt": txt, "clip_all": clip_all[0], "clip_hook": clip_hook[0],
-            "asr": asr, "has_speech": has_speech}
+    return {
+        "handcrafted": hand,
+        "tabular": tab,
+        "txt": txt,
+        "clip_all": clip_all[0],
+        "clip_hook": clip_hook[0],
+        "asr": asr,
+        "has_speech": has_speech,
+    }
 
 
 def model_row(feats: dict, bundle: Bundle) -> pd.DataFrame:
     """Raw features -> the one-row table the LightGBM models were trained on (PCAs applied)."""
-    raw = {**feats["tabular"], **{k: feats["handcrafted"].get(k, np.nan) for k in bundle.meta["handcrafted"]},
-           "has_speech": feats["has_speech"]}
+    raw = {
+        **feats["tabular"],
+        **{k: feats["handcrafted"].get(k, np.nan) for k in bundle.meta["handcrafted"]},
+        "has_speech": feats["has_speech"],
+    }
     for prefix, vec in (("txt_", feats["txt"]), ("clip_all_", feats["clip_all"]), ("asr_", feats["asr"])):
         raw.update({f"{prefix}{i}": float(v) for i, v in enumerate(vec)})
     df = pd.DataFrame([raw])
@@ -157,9 +177,11 @@ def model_row(feats: dict, bundle: Bundle) -> pd.DataFrame:
 # Plain-word reasons
 # ---------------------------------------------------------------------------
 # feature -> (label, how to show its value). PCA parts of one embedding are summed into one reason.
-GROUPS = {"text_pc": "What your title and description are about",
-          "clip_pc": "What the video looks like overall",
-          "speech_pc": "What is said in the video"}
+GROUPS = {
+    "text_pc": "What your title and description are about",
+    "clip_pc": "What the video looks like overall",
+    "speech_pc": "What is said in the video",
+}
 LABELS = {
     "has_title": ("Having a title", lambda v: "yes" if v else "no"),
     "has_description": ("Having a description", lambda v: "yes" if v else "no"),
@@ -198,7 +220,7 @@ def contributions(row: pd.DataFrame, bundle: Bundle) -> dict[str, float]:
     """SHAP value per reason (in ECR units), PCA parts summed. LightGBM computes TreeSHAP itself."""
     contrib = bundle.point.predict(row, pred_contrib=True)[0][:-1]  # last column = the average prediction
     out: dict[str, float] = {}
-    for feature, c in zip(row.columns, contrib):
+    for feature, c in zip(row.columns, contrib, strict=True):
         key = reason_key(feature)
         out[key] = out.get(key, 0.0) + float(c)
     return out
@@ -213,8 +235,14 @@ def describe(key: str, value, effect: float) -> dict:
         shown = "unknown" if value is None or (isinstance(value, float) and np.isnan(value)) else fmt(value)
     verb = "raises" if points > 0 else "lowers"
     text = f"{label}{f' ({shown})' if shown else ''} {verb} the predicted hook by about {abs(points):.1f} points."
-    return {"feature": key, "label": label, "value": shown, "effect_points": round(points, 1),
-            "direction": "up" if points > 0 else "down", "text": text}
+    return {
+        "feature": key,
+        "label": label,
+        "value": shown,
+        "effect_points": round(points, 1),
+        "direction": "up" if points > 0 else "down",
+        "text": text,
+    }
 
 
 def top_reasons(contrib: dict[str, float], row: pd.DataFrame, n: int = N_REASONS) -> list[dict]:
@@ -228,9 +256,14 @@ def top_reasons(contrib: dict[str, float], row: pd.DataFrame, n: int = N_REASONS
 def similar_videos(clip_all: np.ndarray, bundle: Bundle, k: int = N_SIMILAR) -> list[dict]:
     q = (clip_all / np.linalg.norm(clip_all)).astype(np.float32).reshape(1, -1)
     scores, hits = bundle.index.search(q, k)
-    return [{"similarity": round(float(s), 3), **{c: (v.item() if hasattr(v, "item") else v)
-                                                  for c, v in bundle.stats.iloc[int(h)].items()}}
-            for s, h in zip(scores[0], hits[0]) if h >= 0]
+    return [
+        {
+            "similarity": round(float(s), 3),
+            **{c: (v.item() if hasattr(v, "item") else v) for c, v in bundle.stats.iloc[int(h)].items()},
+        }
+        for s, h in zip(scores[0], hits[0], strict=True)
+        if h >= 0
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -242,6 +275,17 @@ def predict(row: pd.DataFrame, bundle: Bundle) -> tuple[float, float, float]:
     off = bundle.meta["conformal_offset"]  # widening measured on the validation set
     lo, hi = float(np.clip(min(a, b) - off, 0, 1)), float(np.clip(max(a, b) + off, 0, 1))
     return point, min(lo, point), max(hi, point)  # the range always contains the prediction
+
+
+def warnings_for(hand: dict) -> list[str]:
+    """Honest notes when an upload is outside what the model learned from."""
+    w = []
+    if not hand.get("has_audio"):
+        w.append(
+            "This video has no sound. Every training video had sound, so the model has never learned from a "
+            "silent video: treat this score with extra caution."
+        )
+    return w
 
 
 def analyze_video(path: str | Path, title: str | None = None, description: str | None = None) -> dict:
@@ -264,15 +308,24 @@ def analyze_video(path: str | Path, title: str | None = None, description: str |
         "range": {"low": round(lo * 100), "high": round(hi * 100), "level": round(bundle.meta["level"] * 100)},
         "reasons": top_reasons(contrib, row),
         "similar": similar_videos(feats["clip_all"], bundle),
-        "video": {"duration_s": num(h["duration_s"]), "has_audio": int(h["has_audio"]),
-                  "cuts_first3s": int(h["cuts_first3s"]), "seconds_to_first_cut": num(h["seconds_to_first_cut"]),
-                  "loudness_db_first3s": num(h["loudness_db_first3s"], 0),
-                  "silence_share_first3s": num(h["silence_share_first3s"], 2),
-                  "is_vertical": int(h["is_vertical"]), "has_title": int(feats["tabular"]["has_title"]),
-                  "has_description": int(feats["tabular"]["has_description"])},
-        "model": {"name": f"LightGBM ({bundle.meta['group']})", "test_srocc": round(test["test_srocc"], 3),
-                  "test_srocc_ci": [round(test["test_srocc_lo"], 3), round(test["test_srocc_hi"], 3)],
-                  "range_coverage": round(bundle.meta["range_test"]["coverage"], 3)},
+        "video": {
+            "duration_s": num(h["duration_s"]),
+            "has_audio": int(h["has_audio"]),
+            "cuts_first3s": int(h["cuts_first3s"]),
+            "seconds_to_first_cut": num(h["seconds_to_first_cut"]),
+            "loudness_db_first3s": num(h["loudness_db_first3s"], 0),
+            "silence_share_first3s": num(h["silence_share_first3s"], 2),
+            "is_vertical": int(h["is_vertical"]),
+            "has_title": int(feats["tabular"]["has_title"]),
+            "has_description": int(feats["tabular"]["has_description"]),
+        },
+        "model": {
+            "name": f"LightGBM ({bundle.meta['group']})",
+            "test_srocc": round(test["test_srocc"], 3),
+            "test_srocc_ci": [round(test["test_srocc_lo"], 3), round(test["test_srocc_hi"], 3)],
+            "range_coverage": round(bundle.meta["range_test"]["coverage"], 3),
+        },
+        "warnings": warnings_for(h),
         "disclaimer": DISCLAIMER,
         "seconds": round(time.time() - t0, 1),
         "_contrib": contrib,  # used by compare(); the API strips fields starting with "_"
@@ -309,14 +362,24 @@ def compare_results(a: dict, b: dict) -> dict:
         label = GROUPS.get(k) or LABELS.get(k, (k,))[0]
         why.append(f"{label}: about {gaps[k]:.1f} points in favour of edit {'A' if sign > 0 else 'B'}.")
     if too_close:
-        verdict = (f"Too close to call: edit A scores {a['hook_percentile']} and edit B {b['hook_percentile']}, "
-                   f"and their 80% ranges overlap by {overlap:.0%}.")
+        verdict = (
+            f"Too close to call: edit A scores {a['hook_percentile']} and edit B {b['hook_percentile']}, "
+            f"and their 80% ranges overlap by {overlap:.0%}."
+        )
     else:
         w = "A" if winner == "a" else "B"
-        verdict = (f"Edit {w} has the stronger predicted hook ({max(a['hook_percentile'], b['hook_percentile'])} vs "
-                   f"{min(a['hook_percentile'], b['hook_percentile'])}); the ranges overlap by {overlap:.0%}.")
-    return {"winner": winner, "too_close": too_close, "difference_points": abs(diff),
-            "range_overlap": round(overlap, 2), "verdict": verdict, "why": why}
+        verdict = (
+            f"Edit {w} has the stronger predicted hook ({max(a['hook_percentile'], b['hook_percentile'])} vs "
+            f"{min(a['hook_percentile'], b['hook_percentile'])}); the ranges overlap by {overlap:.0%}."
+        )
+    return {
+        "winner": winner,
+        "too_close": too_close,
+        "difference_points": abs(diff),
+        "range_overlap": round(overlap, 2),
+        "verdict": verdict,
+        "why": why,
+    }
 
 
 def public(result: dict) -> dict:

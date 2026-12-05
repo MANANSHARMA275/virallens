@@ -41,7 +41,7 @@ def near_duplicate_pairs(ids: list[str], vecs: np.ndarray, threshold: float = TH
     lims, scores, hits = index.range_search(vecs, threshold)
     rows = []
     for i in range(len(ids)):
-        for s, j in zip(scores[lims[i]:lims[i + 1]], hits[lims[i]:lims[i + 1]]):
+        for s, j in zip(scores[lims[i] : lims[i + 1]], hits[lims[i] : lims[i + 1]], strict=True):
             if j > i:  # each pair once, and never a video with itself
                 rows.append((ids[i], ids[j], float(s)))
     return pd.DataFrame(rows, columns=["a", "b", "cosine"])
@@ -58,7 +58,7 @@ def groups(pairs: pd.DataFrame) -> dict[str, int]:
             x = parent[x]
         return x
 
-    for a, b in zip(pairs["a"], pairs["b"]):
+    for a, b in zip(pairs["a"], pairs["b"], strict=True):
         parent[find(a)] = find(b)
     roots = {x: find(x) for x in parent}
     numbering = {r: i for i, r in enumerate(sorted(set(roots.values())))}
@@ -105,8 +105,10 @@ def main(fix: bool = False) -> None:
         "",
         "| a | b | cosine | split a | split b |",
         "| --- | --- | --- | --- | --- |",
-        *[f"| {r.a} | {r.b} | {r.cosine:.4f} | {r.split_a} | {r.split_b} |"
-          for r in cross.sort_values("cosine", ascending=False).head(15).itertuples()],
+        *[
+            f"| {r.a} | {r.b} | {r.cosine:.4f} | {r.split_a} | {r.split_b} |"
+            for r in cross.sort_values("cosine", ascending=False).head(15).itertuples()
+        ],
     ]
     REPORT.write_text("\n".join(lines) + "\n")
     print("\n".join(lines[:8]))

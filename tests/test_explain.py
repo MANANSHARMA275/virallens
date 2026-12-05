@@ -14,12 +14,30 @@ from virallens.serving import explain
 def result():
     r = fake_result(42, 20, 70)
     r["reasons"] = [
-        {"feature": "seconds_to_first_cut", "label": "Time to the first cut", "value": "4.2 s", "effect_points": -3.4,
-         "direction": "down", "text": ""},
-        {"feature": "silence_share_first3s", "label": "Silence in the first 3 seconds", "value": "60%",
-         "effect_points": -2.1, "direction": "down", "text": ""},
-        {"feature": "clip_pc", "label": "What the video looks like overall", "value": None, "effect_points": 1.8,
-         "direction": "up", "text": ""},
+        {
+            "feature": "seconds_to_first_cut",
+            "label": "Time to the first cut",
+            "value": "4.2 s",
+            "effect_points": -3.4,
+            "direction": "down",
+            "text": "",
+        },
+        {
+            "feature": "silence_share_first3s",
+            "label": "Silence in the first 3 seconds",
+            "value": "60%",
+            "effect_points": -2.1,
+            "direction": "down",
+            "text": "",
+        },
+        {
+            "feature": "clip_pc",
+            "label": "What the video looks like overall",
+            "value": None,
+            "effect_points": 1.8,
+            "direction": "up",
+            "text": "",
+        },
     ]
     return r
 
@@ -37,19 +55,35 @@ def test_template_tips_are_three_and_use_only_input_numbers(result):
 
 
 def test_good_llm_answer_is_used(monkeypatch, result):
-    llm_says(monkeypatch, json.dumps({"tips": [
-        "Your first cut comes at 4.2 s; cut sooner to keep people watching.",
-        "60% of your first 3 seconds is silent, so start with sound right away.",
-        "Your opening image helps, adding about 1.8 points: keep it."]}))
+    llm_says(
+        monkeypatch,
+        json.dumps(
+            {
+                "tips": [
+                    "Your first cut comes at 4.2 s; cut sooner to keep people watching.",
+                    "60% of your first 3 seconds is silent, so start with sound right away.",
+                    "Your opening image helps, adding about 1.8 points: keep it.",
+                ]
+            }
+        ),
+    )
     out = explain.make_tips(result, provider="ollama")
     assert out["source"] == "llm:ollama/test" and len(out["tips"]) == 3
 
 
 def test_invented_number_falls_back_to_template(monkeypatch, result):
-    llm_says(monkeypatch, json.dumps({"tips": [
-        "Videos with 3 hashtags get 40% more views, so add hashtags.",
-        "Cut sooner than 4.2 s to keep people watching.",
-        "Start with sound in the first 3 seconds of the video."]}))
+    llm_says(
+        monkeypatch,
+        json.dumps(
+            {
+                "tips": [
+                    "Videos with 3 hashtags get 40% more views, so add hashtags.",
+                    "Cut sooner than 4.2 s to keep people watching.",
+                    "Start with sound in the first 3 seconds of the video.",
+                ]
+            }
+        ),
+    )
     out = explain.make_tips(result, provider="ollama")
     assert out["source"] == "template"
 
@@ -65,8 +99,9 @@ def test_non_json_answer_falls_back(monkeypatch, result):
 
 
 def test_unreachable_ollama_falls_back(monkeypatch, result):
-    monkeypatch.setattr(explain, "settings", explain.settings.__class__(ollama_url="http://127.0.0.1:9",
-                                                                        llm_timeout_s=1))
+    monkeypatch.setattr(
+        explain, "settings", explain.settings.__class__(ollama_url="http://127.0.0.1:9", llm_timeout_s=1)
+    )
     assert explain.make_tips(result, provider="ollama")["source"] == "template"
 
 

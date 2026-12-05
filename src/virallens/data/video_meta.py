@@ -26,11 +26,14 @@ OUT = ROOT / "data" / "parquet" / "video_meta.parquet"
 ERRORS = ROOT / "data" / "parquet" / "video_meta_errors.csv"
 
 FFPROBE_CMD = [
-    "ffprobe", "-v", "error",
+    "ffprobe",
+    "-v",
+    "error",
     "-show_entries",
     "format=duration,size:stream=codec_type,width,height,avg_frame_rate,r_frame_rate"
     ":stream_tags=rotate:stream_side_data=rotation",
-    "-of", "json",
+    "-of",
+    "json",
 ]
 
 
@@ -91,8 +94,9 @@ def main() -> None:
 
     ok = [r for r in rows if "error" not in r]
     bad = [r for r in rows if "error" in r]
-    meta = pd.DataFrame(ok).astype({"Id": "string", "width": "Int32", "height": "Int32", "has_audio": "bool",
-                                    "file_size_bytes": "int64"})
+    meta = pd.DataFrame(ok).astype(
+        {"Id": "string", "width": "Int32", "height": "Int32", "has_audio": "bool", "file_size_bytes": "int64"}
+    )
     meta = meta.sort_values("Id").reset_index(drop=True)  # stable order: same input -> same file
     OUT.parent.mkdir(parents=True, exist_ok=True)
     meta.to_parquet(OUT, index=False)
@@ -100,13 +104,19 @@ def main() -> None:
 
     vertical = (meta["height"] > meta["width"]).sum()
     print(f"files: {len(files)}, readable: {len(meta)}, unreadable: {len(bad)} (see {ERRORS.name})")
-    print(f"vertical (height > width): {vertical} ({vertical / max(len(meta), 1):.1%}), "
-          f"horizontal: {(meta['width'] > meta['height']).sum()}, square: {(meta['width'] == meta['height']).sum()}")
+    print(
+        f"vertical (height > width): {vertical} ({vertical / max(len(meta), 1):.1%}), "
+        f"horizontal: {(meta['width'] > meta['height']).sum()}, square: {(meta['width'] == meta['height']).sum()}"
+    )
     d = meta["duration_s"]
-    print(f"duration s: min {d.min():.1f}, median {d.median():.1f}, max {d.max():.1f}, "
-          f"p5 {d.quantile(0.05):.1f}, p95 {d.quantile(0.95):.1f}")
-    print(f"with audio: {meta['has_audio'].mean():.1%}; fps median {meta['fps'].median():.1f}; "
-          f"total GB {meta['file_size_bytes'].sum() / 1e9:.2f}")
+    print(
+        f"duration s: min {d.min():.1f}, median {d.median():.1f}, max {d.max():.1f}, "
+        f"p5 {d.quantile(0.05):.1f}, p95 {d.quantile(0.95):.1f}"
+    )
+    print(
+        f"with audio: {meta['has_audio'].mean():.1%}; fps median {meta['fps'].median():.1f}; "
+        f"total GB {meta['file_size_bytes'].sum() / 1e9:.2f}"
+    )
 
 
 if __name__ == "__main__":

@@ -9,15 +9,25 @@ authors = [
 requires-python = ">=3.12"
 # Core: what the app (API + worker) needs. This is all the Docker image installs.
 dependencies = [
+    "celery[redis]>=5.7.0",
     "faiss-cpu>=1.16.0",
+    "fastapi>=0.165.1",
+    "httpx>=0.29.0",
     "librosa>=1.0.1",
     "lightgbm>=4.7.0",
     "pandas>=3.1.2",
+    "pillow>=13.0.0",
+    "psycopg[binary]>=3.3.9",
     "pyarrow>=26.0.1",
+    "python-multipart>=0.0.34",
     "scenedetect[opencv-headless]>=0.7.3",
     "scikit-learn>=1.9.1",
     "scipy>=1.18.1",
     "sentence-transformers>=6.3.0",
+    "sqlalchemy>=2.1.9",
+    "torch>=2.15.0",
+    "transformers>=5.25.1",
+    "uvicorn>=0.55.0",
 ]
 
 [dependency-groups]
@@ -25,6 +35,7 @@ dev = [
     "ipykernel>=7.4.0",
     "nbconvert>=7.17.2",
     "pytest>=9.2.0",
+    "ruff>=0.17.6",
 ]
 # Research and data tools: the pipeline, warehouse, experiments and notebooks. Installed locally
 # by default (see [tool.uv] below), never in the app's Docker image.

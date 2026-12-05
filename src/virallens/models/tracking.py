@@ -1,8 +1,8 @@
 """Record experiments in two places: MLflow (for us) and results/experiments.md (the project's story).
 
-    from virallens.models.tracking import log_experiment
-    log_experiment(name="baseline_0.5", model="constant", feature_group="none",
-                   val=val_scores, test=test_scores_or_None, takeaway="...", params={...})
+from virallens.models.tracking import log_experiment
+log_experiment(name="baseline_0.5", model="constant", feature_group="none",
+               val=val_scores, test=test_scores_or_None, takeaway="...", params={...})
 """
 
 from __future__ import annotations
@@ -48,8 +48,16 @@ def setup(experiment: str = "virallens") -> None:
     mlflow.set_experiment(experiment)
 
 
-def log_experiment(name: str, model: str, feature_group: str, val: dict, test: dict | None = None,
-                   takeaway: str = "", params: dict | None = None, experiment: str = "virallens") -> str:
+def log_experiment(
+    name: str,
+    model: str,
+    feature_group: str,
+    val: dict,
+    test: dict | None = None,
+    takeaway: str = "",
+    params: dict | None = None,
+    experiment: str = "virallens",
+) -> str:
     """Log one run to MLflow and append one row to results/experiments.md. Returns the MLflow run id."""
     setup(experiment)
     with mlflow.start_run(run_name=name) as run:
@@ -69,6 +77,8 @@ def log_experiment(name: str, model: str, feature_group: str, val: dict, test: d
     # "|" separates columns in a Markdown table, so it can't appear inside a cell.
     name, takeaway = name.replace("|", " / "), takeaway.replace("|", "/")
     with open(EXPERIMENTS_MD, "a") as f:
-        f.write(f"| {date.today().isoformat()} | {name} | {model} | {feature_group} | "
-                f"{fmt(val)} | {test_txt} | {takeaway} |\n")
+        f.write(
+            f"| {date.today().isoformat()} | {name} | {model} | {feature_group} | "
+            f"{fmt(val)} | {test_txt} | {takeaway} |\n"
+        )
     return run_id

@@ -47,6 +47,7 @@ class Reason(BaseModel):
 
 class SimilarVideo(BaseModel):
     """Stats only: never a frame, title, description, link or Id of someone else's video."""
+
     similarity: float
     hook_decile: int = Field(ge=1, le=10)
     duration_s: float
@@ -86,6 +87,7 @@ class AnalyzeResult(BaseModel):
     similar: list[SimilarVideo]
     video: VideoStats
     model: ModelInfo
+    warnings: list[str] = Field(default_factory=list, description="When the video is unlike the training videos")
     disclaimer: str
     seconds: float
     tips: Tips | None = None

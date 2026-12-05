@@ -109,8 +109,10 @@ def main() -> None:
         # index=False: the row number is not data. Writing over the old file (not appending)
         # is what makes the script idempotent.
         df.to_parquet(path, index=False)
-        print(f"{out_name}: rows={len(df)}, columns={df.shape[1]}, "
-              f"file_sha256={file_sha256(path)[:16]}, content_sha256={content_hash(df)[:16]}")
+        print(
+            f"{out_name}: rows={len(df)}, columns={df.shape[1]}, "
+            f"file_sha256={file_sha256(path)[:16]}, content_sha256={content_hash(df)[:16]}"
+        )
 
 
 if __name__ == "__main__":

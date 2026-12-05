@@ -53,8 +53,16 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def main() -> None:
-    cols = ["Id", "Title", "Description", "has_title", "has_description", "title_length", "hashtag_count",
-            "link_domain"]
+    cols = [
+        "Id",
+        "Title",
+        "Description",
+        "has_title",
+        "has_description",
+        "title_length",
+        "hashtag_count",
+        "link_domain",
+    ]
     train = pd.read_parquet(PARQUET / "train.parquet", columns=cols + ["ECR"])
     val = pd.read_parquet(PARQUET / "val.parquet", columns=cols)
     parts = [
@@ -64,8 +72,10 @@ def main() -> None:
     table = pd.concat(parts, ignore_index=True)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     table.to_parquet(OUT, index=False)
-    print(f"tabular features: {len(table):,} rows ({(table.dataset == 'train').sum():,} train, "
-          f"{(table.dataset == 'val').sum():,} val), {len(FEATURES)} features -> {OUT.relative_to(ROOT)}")
+    print(
+        f"tabular features: {len(table):,} rows ({(table.dataset == 'train').sum():,} train, "
+        f"{(table.dataset == 'val').sum():,} val), {len(FEATURES)} features -> {OUT.relative_to(ROOT)}"
+    )
 
 
 if __name__ == "__main__":

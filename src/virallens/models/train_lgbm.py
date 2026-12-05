@@ -44,20 +44,29 @@ class Config:
     use_tfidf: bool = False
     use_minilm: bool = False
     tfidf_max_features: int = 20_000
-    objective: str = "regression"        # l2 loss
+    objective: str = "regression"  # l2 loss
     learning_rate: float = 0.05
     num_leaves: int = 31
-    min_child_samples: int = 50          # a leaf needs at least this many videos: guards against overfitting
-    feature_fraction: float = 0.8        # each tree sees 80% of the features: more variety between trees
+    min_child_samples: int = 50  # a leaf needs at least this many videos: guards against overfitting
+    feature_fraction: float = 0.8  # each tree sees 80% of the features: more variety between trees
     lambda_l2: float = 1.0
     extra: dict = field(default_factory=dict)
 
     def params(self) -> dict:
         return {
-            "objective": self.objective, "learning_rate": self.learning_rate, "num_leaves": self.num_leaves,
-            "min_child_samples": self.min_child_samples, "feature_fraction": self.feature_fraction,
-            "lambda_l2": self.lambda_l2, "bagging_fraction": 0.8, "bagging_freq": 1,
-            "metric": "l2", "seed": 42, "num_threads": 4, "verbosity": -1, **self.extra,
+            "objective": self.objective,
+            "learning_rate": self.learning_rate,
+            "num_leaves": self.num_leaves,
+            "min_child_samples": self.min_child_samples,
+            "feature_fraction": self.feature_fraction,
+            "lambda_l2": self.lambda_l2,
+            "bagging_fraction": 0.8,
+            "bagging_freq": 1,
+            "metric": "l2",
+            "seed": 42,
+            "num_threads": 4,
+            "verbosity": -1,
+            **self.extra,
         }
 
 
@@ -90,7 +99,9 @@ class Matrices:
             vec = fit_tfidf(self.parts["train"]["text"], max_features=max_features)  # TRAIN only
             mats = {s: vec.transform(p["text"]) for s, p in self.parts.items()}
             # LightGBM rejects special characters in feature names; keep a readable, unique version.
-            names = [f"tfidf_{i}_{re.sub(r'[^0-9a-zA-Z_]+', '_', w)}" for i, w in enumerate(vec.get_feature_names_out())]
+            names = [
+                f"tfidf_{i}_{re.sub(r'[^0-9a-zA-Z_]+', '_', w)}" for i, w in enumerate(vec.get_feature_names_out())
+            ]
             self._tfidf[max_features] = (mats, names)
         return self._tfidf[max_features]
 
@@ -127,7 +138,10 @@ def train_one(cfg: Config, m: Matrices, params_override: dict | None = None):
     dtrain = lgb.Dataset(X["train"], label=m.y("train"), feature_name=names, free_raw_data=True)
     dval = lgb.Dataset(X["val"], label=m.y("val"), reference=dtrain)
     model = lgb.train(
-        params, dtrain, num_boost_round=5000, valid_sets=[dval],
+        params,
+        dtrain,
+        num_boost_round=5000,
+        valid_sets=[dval],
         # Stop when val loss hasn't improved for 100 rounds: the model has started memorising train.
         callbacks=[lgb.early_stopping(100, verbose=False)],
     )
@@ -172,10 +186,19 @@ def run_and_log(cfg: Config, m: Matrices, takeaway_fn) -> dict:
     secs = time.time() - t
     params = {**asdict(cfg), "best_iteration": model.best_iteration, "seconds": round(secs, 1)}
     params.pop("extra")
-    log_experiment(name=cfg.name, model="lightgbm", feature_group=feature_group(cfg), val=val,
-                   takeaway=takeaway_fn(cfg, val), params=params)
-    print(f"{cfg.name:45s} val SROCC {val['srocc']:.4f}  PLCC {val['plcc']:.4f}  MAE {val['mae']:.4f}  "
-          f"trees {model.best_iteration:4d}  {secs:5.0f}s", flush=True)
+    log_experiment(
+        name=cfg.name,
+        model="lightgbm",
+        feature_group=feature_group(cfg),
+        val=val,
+        takeaway=takeaway_fn(cfg, val),
+        params=params,
+    )
+    print(
+        f"{cfg.name:45s} val SROCC {val['srocc']:.4f}  PLCC {val['plcc']:.4f}  MAE {val['mae']:.4f}  "
+        f"trees {model.best_iteration:4d}  {secs:5.0f}s",
+        flush=True,
+    )
     del model, X
     gc.collect()
     return val
@@ -196,7 +219,8 @@ def main() -> None:
         if ref is None:
             return "Reference run for this round."
         d = val["srocc"] - ref
-        return f"{'+' if d >= 0 else ''}{d:.4f} val SROCC vs reference ({'better' if d > 0.002 else 'worse' if d < -0.002 else 'about the same'})."
+        verdict = "better" if d > 0.002 else "worse" if d < -0.002 else "about the same"
+        return f"{'+' if d >= 0 else ''}{d:.4f} val SROCC vs reference ({verdict})."
 
     # Round 1: which features?
     for i, cfg in enumerate(experiments()):
@@ -218,16 +242,32 @@ def main() -> None:
     model, X, names = train_one(winner, m)
     test = evaluate_with_ci(m.y("test"), predict(model, X["test"]))
     print(f"TEST: SROCC {fmt(test)} | PLCC {fmt(test, 'plcc')} | MAE {fmt(test, 'mae')}")
-    log_experiment(name=f"FINAL {winner.name}", model="lightgbm", feature_group=feature_group(winner),
-                   val=winner_val, test=test, takeaway="Chosen on val SROCC; test scored once.",
-                   params={"config": winner.name, "best_iteration": model.best_iteration})
+    log_experiment(
+        name=f"FINAL {winner.name}",
+        model="lightgbm",
+        feature_group=feature_group(winner),
+        val=winner_val,
+        test=test,
+        takeaway="Chosen on val SROCC; test scored once.",
+        params={"config": winner.name, "best_iteration": model.best_iteration},
+    )
 
     MODEL_OUT.parent.mkdir(parents=True, exist_ok=True)
     model.save_model(str(MODEL_OUT), num_iteration=model.best_iteration)
     cfg_dict = asdict(winner)
-    BEST_OUT.write_text(json.dumps({"config": cfg_dict, "val": winner_val, "test": test,
-                                    "best_iteration": model.best_iteration, "n_features": len(names),
-                                    "all_val_srocc": {k: v[1]["srocc"] for k, v in results.items()}}, indent=2))
+    BEST_OUT.write_text(
+        json.dumps(
+            {
+                "config": cfg_dict,
+                "val": winner_val,
+                "test": test,
+                "best_iteration": model.best_iteration,
+                "n_features": len(names),
+                "all_val_srocc": {k: v[1]["srocc"] for k, v in results.items()},
+            },
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":

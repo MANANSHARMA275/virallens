@@ -36,10 +36,10 @@ from pyspark.sql import functions as F  # noqa: E402
 def make_spark() -> SparkSession:
     return (
         SparkSession.builder.appName("virallens-snapugc-stats")
-        .master("local[2]")                          # 2 cores: leave room for the rest of the Mac
-        .config("spark.driver.memory", "2g")         # 8 GB Mac: keep Spark to about 2 GB
+        .master("local[2]")  # 2 cores: leave room for the rest of the Mac
+        .config("spark.driver.memory", "2g")  # 8 GB Mac: keep Spark to about 2 GB
         .config("spark.sql.shuffle.partitions", "8")  # default 200 is far too many for 100k rows
-        .config("spark.ui.enabled", "false")         # no web server left listening on a port
+        .config("spark.ui.enabled", "false")  # no web server left listening on a port
         # Spark's driver talks to itself over the network. This Mac's hostname doesn't resolve to an
         # address (UnresolvedAddressException), so pin it to localhost; nothing listens on the network.
         .config("spark.driver.bindAddress", "127.0.0.1")
@@ -78,9 +78,7 @@ def main() -> None:
     )
 
     # 2. Join: every labelled video, with metadata when we downloaded it --------
-    videos = train.join(meta, on="video_id", how="left").withColumn(
-        "is_downloaded", F.col("duration_s").isNotNull()
-    )
+    videos = train.join(meta, on="video_id", how="left").withColumn("is_downloaded", F.col("duration_s").isNotNull())
 
     # 3. Window functions --------------------------------------------------------
     # percent_rank within each domain: where does this video sit among videos from the same server?

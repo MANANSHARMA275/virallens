@@ -16,14 +16,24 @@ from pathlib import Path
 import numpy as np
 
 HOOK_SECONDS = 3.0
-SAMPLE_FPS = 5        # 5 frames per second is enough to see motion and brightness changes
-FRAME_WIDTH = 128     # tiny frames: fast and light on memory; motion and brightness survive downscaling
+SAMPLE_FPS = 5  # 5 frames per second is enough to see motion and brightness changes
+FRAME_WIDTH = 128  # tiny frames: fast and light on memory; motion and brightness survive downscaling
 
 
 def probe(path: str | Path) -> dict:
     """Duration, fps, displayed width/height (rotation applied) via ffprobe."""
-    cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-           "stream=width,height,avg_frame_rate:stream_side_data=rotation:format=duration", "-of", "json", str(path)]
+    cmd = [
+        "ffprobe",
+        "-v",
+        "error",
+        "-select_streams",
+        "v:0",
+        "-show_entries",
+        "stream=width,height,avg_frame_rate:stream_side_data=rotation:format=duration",
+        "-of",
+        "json",
+        str(path),
+    ]
     info = json.loads(subprocess.run(cmd, capture_output=True, text=True, timeout=30, check=True).stdout)
     s = info["streams"][0]
     w, h = s["width"], s["height"]
@@ -31,8 +41,12 @@ def probe(path: str | Path) -> dict:
     if abs(rot) % 180 == 90:
         w, h = h, w
     num, den = s.get("avg_frame_rate", "0/1").split("/")
-    return {"duration_s": float(info["format"]["duration"]), "fps": float(num) / float(den) if float(den) else np.nan,
-            "width": w, "height": h}
+    return {
+        "duration_s": float(info["format"]["duration"]),
+        "fps": float(num) / float(den) if float(den) else np.nan,
+        "width": w,
+        "height": h,
+    }
 
 
 def grey_frames(path: str | Path, meta: dict | None = None) -> np.ndarray:
@@ -44,8 +58,20 @@ def grey_frames(path: str | Path, meta: dict | None = None) -> np.ndarray:
     # so we know precisely how many bytes make one frame. Guessing ffmpeg's own rounding could garble frames.
     meta = meta or probe(path)
     height = max(2, int(round(FRAME_WIDTH * meta["height"] / meta["width"] / 2)) * 2)
-    cmd = ["ffmpeg", "-v", "error", "-i", str(path),
-           "-vf", f"fps={SAMPLE_FPS},scale={FRAME_WIDTH}:{height}", "-pix_fmt", "gray", "-f", "rawvideo", "-"]
+    cmd = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-i",
+        str(path),
+        "-vf",
+        f"fps={SAMPLE_FPS},scale={FRAME_WIDTH}:{height}",
+        "-pix_fmt",
+        "gray",
+        "-f",
+        "rawvideo",
+        "-",
+    ]
     raw = subprocess.run(cmd, capture_output=True, timeout=180, check=True).stdout
     frame_bytes = FRAME_WIDTH * height
     n = len(raw) // frame_bytes

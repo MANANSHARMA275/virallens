@@ -44,20 +44,25 @@ def main() -> None:
         start = time.time()
         llm = explain.make_tips(result)  # falls back to the template if the LLM fails a check
         seconds = time.time() - start
-        rows.append({
-            "example": i + 1,
-            "true_ecr_percentile": round(float(v["ECR"]) * 100),  # for context when scoring
-            "input": inp,
-            "tips": llm["tips"],
-            "source": llm["source"],
-            "used_llm": llm["source"].startswith("llm:"),
-            "seconds": round(seconds, 1),
-            "llm_rejected": llm.get("llm_rejected"),
-            "rejected_tips": llm.get("rejected_tips"),
-            "template_tips": explain.template_tips(inp),
-        })
-        print(f"{i + 1:2d}: percentile {result['hook_percentile']:3d} (true {rows[-1]['true_ecr_percentile']:3d}) "
-              f"| {llm['source']} | {seconds:.1f} s", flush=True)
+        rows.append(
+            {
+                "example": i + 1,
+                "true_ecr_percentile": round(float(v["ECR"]) * 100),  # for context when scoring
+                "input": inp,
+                "tips": llm["tips"],
+                "source": llm["source"],
+                "used_llm": llm["source"].startswith("llm:"),
+                "seconds": round(seconds, 1),
+                "llm_rejected": llm.get("llm_rejected"),
+                "rejected_tips": llm.get("rejected_tips"),
+                "template_tips": explain.template_tips(inp),
+            }
+        )
+        print(
+            f"{i + 1:2d}: percentile {result['hook_percentile']:3d} (true {rows[-1]['true_ecr_percentile']:3d}) "
+            f"| {llm['source']} | {seconds:.1f} s",
+            flush=True,
+        )
     OUT.write_text(json.dumps(rows, indent=2))
     print(f"LLM answers accepted: {sum(r['used_llm'] for r in rows)}/{len(rows)} -> {OUT.relative_to(ROOT)}")
 

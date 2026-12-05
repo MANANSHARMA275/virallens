@@ -63,8 +63,10 @@ def main() -> None:
             "mean_by_hashtag": "Five hashtag buckets: a slightly finer version of the title signal.",
         }[name]
         log_experiment(name=name, model="baseline", feature_group=group, val=val, test=test, takeaway=takeaway)
-        print(f"{name:16s} val SROCC {fmt(val)} | test SROCC {fmt(test)} | test PLCC {fmt(test, 'plcc')} "
-              f"| test MAE {fmt(test, 'mae')}")
+        print(
+            f"{name:16s} val SROCC {fmt(val)} | test SROCC {fmt(test)} | test PLCC {fmt(test, 'plcc')} "
+            f"| test MAE {fmt(test, 'mae')}"
+        )
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(results, indent=2))
 

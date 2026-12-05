@@ -21,8 +21,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from virallens.models.train_lgbm import Config, Matrices, load_frame, train_one  # noqa: E402
 from virallens.models.tracking import log_experiment  # noqa: E402
+from virallens.models.train_lgbm import Config, Matrices, load_frame, train_one  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 RESULTS = ROOT / "results"
@@ -61,8 +61,12 @@ def plot(per_feature: pd.DataFrame, path: Path) -> pd.DataFrame:
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.8), gridspec_kw={"width_ratios": [1, 1.3]})
     for ax, data, labels, title in (
         (axes[0], fam.to_numpy(), fam.index, "By feature group (sum of mean |SHAP|)"),
-        (axes[1], top["mean_abs_shap"].to_numpy(), top["feature"].str.replace(r"^tfidf_\d+_", "word: ", regex=True),
-         "Top 15 single features (mean |SHAP|)"),
+        (
+            axes[1],
+            top["mean_abs_shap"].to_numpy(),
+            top["feature"].str.replace(r"^tfidf_\d+_", "word: ", regex=True),
+            "Top 15 single features (mean |SHAP|)",
+        ),
     ):
         ax.barh(labels, data, color="#257de0", height=0.6)
         ax.set_title(title, fontsize=10, fontweight="bold")
@@ -91,9 +95,13 @@ def quantile_range(cfg: Config, m: Matrices) -> dict:
         # Bootstrap interval for coverage, like every other test number.
         rng = np.random.default_rng(42)
         boots = [inside[rng.integers(0, len(y), len(y))].mean() for _ in range(1000)]
-        out[split] = {"coverage": float(inside.mean()), "coverage_lo": float(np.percentile(boots, 2.5)),
-                      "coverage_hi": float(np.percentile(boots, 97.5)), "mean_width": float((hi - lo).mean()),
-                      "n": int(len(y))}
+        out[split] = {
+            "coverage": float(inside.mean()),
+            "coverage_lo": float(np.percentile(boots, 2.5)),
+            "coverage_hi": float(np.percentile(boots, 97.5)),
+            "mean_width": float((hi - lo).mean()),
+            "n": int(len(y)),
+        }
     return out
 
 
@@ -107,9 +115,11 @@ def main() -> None:
     fam = plot(per_feature, RESULTS / "shap_summary.png")
     top = per_feature.sort_values("mean_abs_shap", ascending=False).head(20)
     with open(RESULTS / "shap_summary.md", "w") as f:
-        f.write(f"# SHAP summary: {cfg.name}\n\nMean |SHAP| on {SHAP_ROWS:,} validation videos: the average size of a "
-                "feature's push on the predicted ECR (up or down).\n\n![SHAP summary](shap_summary.png)\n\n"
-                "## By feature group\n\n| Group | Sum of mean abs SHAP |\n| --- | --- |\n")
+        f.write(
+            f"# SHAP summary: {cfg.name}\n\nMean |SHAP| on {SHAP_ROWS:,} validation videos: the average size of a "
+            "feature's push on the predicted ECR (up or down).\n\n![SHAP summary](shap_summary.png)\n\n"
+            "## By feature group\n\n| Group | Sum of mean abs SHAP |\n| --- | --- |\n"
+        )
         f.writelines(f"| {k} | {v:.4f} |\n" for k, v in fam.items())
         f.write("\n## Top 20 single features\n\n| Feature | Mean abs SHAP |\n| --- | --- |\n")
         f.writelines(f"| {r.feature} | {r.mean_abs_shap:.4f} |\n" for r in top.itertuples())
@@ -118,12 +128,19 @@ def main() -> None:
     cov = quantile_range(cfg, m)
     (RESULTS / "quantile_coverage.json").write_text(json.dumps(cov, indent=2))
     t = cov["test"]
-    print(f"80% range coverage: val {cov['val']['coverage']:.3f} | test {t['coverage']:.3f} "
-          f"[{t['coverage_lo']:.3f}, {t['coverage_hi']:.3f}] | mean width {t['mean_width']:.3f}")
-    log_experiment(name=f"quantile 10/90 {cfg.name}", model="lightgbm quantile", feature_group="tabular+tfidf+minilm",
-                   val={"srocc": float("nan")}, test=None,
-                   takeaway=f"80% range covers {t['coverage']:.1%} of test videos (target 80%), mean width {t['mean_width']:.2f}.",
-                   params={"alphas": "0.1,0.9", "config": cfg.name})
+    print(
+        f"80% range coverage: val {cov['val']['coverage']:.3f} | test {t['coverage']:.3f} "
+        f"[{t['coverage_lo']:.3f}, {t['coverage_hi']:.3f}] | mean width {t['mean_width']:.3f}"
+    )
+    log_experiment(
+        name=f"quantile 10/90 {cfg.name}",
+        model="lightgbm quantile",
+        feature_group="tabular+tfidf+minilm",
+        val={"srocc": float("nan")},
+        test=None,
+        takeaway=f"80% range covers {t['coverage']:.1%} of test videos (target 80%), mean width {t['mean_width']:.2f}.",
+        params={"alphas": "0.1,0.9", "config": cfg.name},
+    )
 
 
 if __name__ == "__main__":

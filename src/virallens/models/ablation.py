@@ -38,14 +38,42 @@ FEAT = ROOT / "data" / "features"
 OUT = ROOT / "results" / "ablation.json"
 SUBSET = FEAT / "subset_matrix.parquet"
 
-HANDCRAFTED = ["duration_s", "fps", "is_vertical", "cuts", "cuts_per_min", "cuts_first3s", "seconds_to_first_cut",
-               "motion", "motion_first3s", "brightness_first3s", "brightness", "contrast_first3s", "has_audio",
-               "loudness_db_first3s", "loudness_db_rest", "loudness_jump_db", "silence_share",
-               "silence_share_first3s", "tempo_bpm"]
+HANDCRAFTED = [
+    "duration_s",
+    "fps",
+    "is_vertical",
+    "cuts",
+    "cuts_per_min",
+    "cuts_first3s",
+    "seconds_to_first_cut",
+    "motion",
+    "motion_first3s",
+    "brightness_first3s",
+    "brightness",
+    "contrast_first3s",
+    "has_audio",
+    "loudness_db_first3s",
+    "loudness_db_rest",
+    "loudness_jump_db",
+    "silence_share",
+    "silence_share_first3s",
+    "tempo_bpm",
+]
 
-PARAMS = {"objective": "regression", "learning_rate": 0.03, "num_leaves": 15, "min_child_samples": 30,
-          "feature_fraction": 0.8, "bagging_fraction": 0.8, "bagging_freq": 1, "lambda_l2": 5.0,
-          "metric": "l2", "seed": 42, "num_threads": 4, "verbosity": -1}
+PARAMS = {
+    "objective": "regression",
+    "learning_rate": 0.03,
+    "num_leaves": 15,
+    "min_child_samples": 30,
+    "feature_fraction": 0.8,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l2": 5.0,
+    "metric": "l2",
+    "seed": 42,
+    "num_threads": 4,
+    "verbosity": -1,
+}
 
 
 def load_subset() -> pd.DataFrame:
@@ -55,8 +83,13 @@ def load_subset() -> pd.DataFrame:
     txt = pd.read_parquet(FEAT / "text_embeddings.parquet")
     hand = pd.read_parquet(FEAT / "handcrafted.parquet")
     emb = pd.read_parquet(FEAT / "embeddings.parquet")
-    df = (hand.drop(columns=[c for c in ("width", "height") if c in hand.columns])
-          .merge(emb, on="Id").merge(tab, on="Id").merge(txt, on="Id").merge(load_splits(), on="Id"))
+    df = (
+        hand.drop(columns=[c for c in ("width", "height") if c in hand.columns])
+        .merge(emb, on="Id")
+        .merge(tab, on="Id")
+        .merge(txt, on="Id")
+        .merge(load_splits(), on="Id")
+    )
     return df
 
 
@@ -80,8 +113,9 @@ def fit_predict(X: pd.DataFrame, cols: list[str], params: dict = PARAMS):
     parts = {s: X[X["split"] == s] for s in ("train", "val", "test")}
     dtrain = lgb.Dataset(parts["train"][cols], label=parts["train"]["ECR"])
     dval = lgb.Dataset(parts["val"][cols], label=parts["val"]["ECR"], reference=dtrain)
-    model = lgb.train(params, dtrain, num_boost_round=3000, valid_sets=[dval],
-                      callbacks=[lgb.early_stopping(100, verbose=False)])
+    model = lgb.train(
+        params, dtrain, num_boost_round=3000, valid_sets=[dval], callbacks=[lgb.early_stopping(100, verbose=False)]
+    )
     pred = {s: np.clip(model.predict(p[cols], num_iteration=model.best_iteration), 0, 1) for s, p in parts.items()}
     return model, parts, pred
 
@@ -97,11 +131,21 @@ def main() -> None:
         val = evaluate(parts["val"]["ECR"], pred["val"])
         test = evaluate_with_ci(parts["test"]["ECR"], pred["test"])
         results[name] = {"val": val, "test": test, "n_features": len(cols), "trees": model.best_iteration}
-        log_experiment(name=f"subset {name}", model="lightgbm (subset)", feature_group=name, val=val, test=test,
-                       takeaway=f"{len(cols)} features, {model.best_iteration} trees.",
-                       params={"n_features": len(cols), "best_iteration": model.best_iteration}, experiment="virallens-subset")
-        print(f"{name:12s} {len(cols):3d} feats | val SROCC {val['srocc']:.3f} | test SROCC {fmt(test)} | "
-              f"PLCC {fmt(test, 'plcc')} | MAE {test['mae']:.3f}", flush=True)
+        log_experiment(
+            name=f"subset {name}",
+            model="lightgbm (subset)",
+            feature_group=name,
+            val=val,
+            test=test,
+            takeaway=f"{len(cols)} features, {model.best_iteration} trees.",
+            params={"n_features": len(cols), "best_iteration": model.best_iteration},
+            experiment="virallens-subset",
+        )
+        print(
+            f"{name:12s} {len(cols):3d} feats | val SROCC {val['srocc']:.3f} | test SROCC {fmt(test)} | "
+            f"PLCC {fmt(test, 'plcc')} | MAE {test['mae']:.3f}",
+            flush=True,
+        )
     OUT.write_text(json.dumps(results, indent=2))
 
 

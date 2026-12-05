@@ -71,7 +71,7 @@ def similar(video_id: str, k: int = 5) -> list[tuple[str, float]]:
         raise KeyError(f"{video_id} is not in the index")
     query = index.reconstruct(pos[video_id]).reshape(1, -1)
     scores, hits = index.search(query, k + 1)  # +1: the video always finds itself first
-    return [(ids[h], float(s)) for h, s in zip(hits[0], scores[0]) if h != pos[video_id] and h >= 0][:k]
+    return [(ids[h], float(s)) for h, s in zip(hits[0], scores[0], strict=True) if h != pos[video_id] and h >= 0][:k]
 
 
 if __name__ == "__main__":

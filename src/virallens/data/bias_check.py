@@ -43,8 +43,11 @@ def snapchat_deaths(train: pd.DataFrame) -> pd.DataFrame:
     log["dead"] = log["status"].eq("failed")
     table = log.groupby("ecr_decile").agg(tried=("dead", "size"), dead=("dead", "sum"))
     table["dead_%"] = (table["dead"] / table["tried"] * 100).round(0)
-    table.loc["all"] = [table["tried"].sum(), table["dead"].sum(),
-                        round(table["dead"].sum() / table["tried"].sum() * 100, 1)]
+    table.loc["all"] = [
+        table["tried"].sum(),
+        table["dead"].sum(),
+        round(table["dead"].sum() / table["tried"].sum() * 100, 1),
+    ]
     print("(a) Snapchat 200-link test: dead links per ECR decile")
     print(table.to_markdown())
     print()
@@ -57,20 +60,37 @@ def subset_vs_full(train: pd.DataFrame) -> None:
     subset = train[train["Id"].isin(on_disk)]
     full_ecr, sub_ecr = train["ECR"].to_numpy(), subset["ECR"].to_numpy()
 
-    stats = pd.DataFrame({
-        "full train": [len(full_ecr), full_ecr.mean(), np.median(full_ecr), full_ecr.std(),
-                       *np.quantile(full_ecr, PERCENTILES), (full_ecr == 0).mean() * 100],
-        "downloaded subset": [len(sub_ecr), sub_ecr.mean(), np.median(sub_ecr), sub_ecr.std(),
-                              *np.quantile(sub_ecr, PERCENTILES), (sub_ecr == 0).mean() * 100],
-    }, index=["rows", "mean", "median", "std", *[f"p{int(q * 100)}" for q in PERCENTILES], "ECR==0 %"])
+    stats = pd.DataFrame(
+        {
+            "full train": [
+                len(full_ecr),
+                full_ecr.mean(),
+                np.median(full_ecr),
+                full_ecr.std(),
+                *np.quantile(full_ecr, PERCENTILES),
+                (full_ecr == 0).mean() * 100,
+            ],
+            "downloaded subset": [
+                len(sub_ecr),
+                sub_ecr.mean(),
+                np.median(sub_ecr),
+                sub_ecr.std(),
+                *np.quantile(sub_ecr, PERCENTILES),
+                (sub_ecr == 0).mean() * 100,
+            ],
+        },
+        index=["rows", "mean", "median", "std", *[f"p{int(q * 100)}" for q in PERCENTILES], "ECR==0 %"],
+    )
     print("\n(b) Downloaded subset vs full training set")
     print(stats.round(3).to_markdown())
 
-    shares = pd.DataFrame({
-        "full train %": train["ecr_decile"].value_counts(normalize=True).sort_index() * 100,
-        "subset %": subset["ecr_decile"].value_counts(normalize=True).sort_index() * 100,
-        "subset videos": subset["ecr_decile"].value_counts().sort_index(),
-    }).round(1)
+    shares = pd.DataFrame(
+        {
+            "full train %": train["ecr_decile"].value_counts(normalize=True).sort_index() * 100,
+            "subset %": subset["ecr_decile"].value_counts(normalize=True).sort_index() * 100,
+            "subset videos": subset["ecr_decile"].value_counts().sort_index(),
+        }
+    ).round(1)
     print("\nShare of videos in each ECR decile")
     print(shares.to_markdown())
     print(f"\nKS distance (0 = identical distributions): {ks_distance(full_ecr, sub_ecr):.3f}")

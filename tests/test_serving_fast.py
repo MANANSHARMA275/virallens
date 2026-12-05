@@ -43,3 +43,38 @@ def test_conformal_offset_reaches_the_target_coverage():
     off = conformal_offset(y, lo, hi, level=0.8)
     inside = ((y >= lo - off) & (y <= hi + off)).mean()
     assert inside == pytest.approx(0.8, abs=0.02)
+
+
+# --- "no audio" is filled the same way in training and in the app -------------------------------
+@pytest.fixture(scope="module")
+def silent_upload(tmp_path_factory):
+    from conftest import make_video
+
+    return make_video(tmp_path_factory.mktemp("silent") / "silent.mp4", 6, audio=False)
+
+
+class _NoEncodeModel:
+    """Stands in for MiniLM: empty text must give zeros WITHOUT running the model."""
+
+    def get_embedding_dimension(self):
+        return 384
+
+    def encode(self, *a, **k):
+        raise AssertionError("empty text must not be encoded")
+
+
+def test_silent_video_gets_the_training_fill_values(silent_upload):
+    from virallens.features.audio import audio_features
+    from virallens.features.embeddings import speech_or_empty
+    from virallens.features.text import embed
+
+    a = audio_features(silent_upload)
+    assert a["has_audio"] == 0 and all(np.isnan(a[k]) for k in a if k != "has_audio")  # NaN = "missing"
+    speech = speech_or_empty(silent_upload)  # the SAME function the training pass uses
+    assert speech["transcript"] == "" and speech["error"] == "no audio track"
+    asr = embed([speech["transcript"]], model=_NoEncodeModel())
+    assert asr.shape == (1, 384) and not asr.any()  # all-zero speech embedding, has_speech = 0
+
+
+def test_silent_video_gets_a_warning():
+    assert pipeline.warnings_for({"has_audio": 0}) and not pipeline.warnings_for({"has_audio": 1})

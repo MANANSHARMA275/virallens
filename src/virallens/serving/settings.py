@@ -45,8 +45,11 @@ class Settings:
     max_seconds: float = float(_env("MAX_VIDEO_SECONDS", "90"))
 
     # Which web pages may call the API from a browser (CORS)
-    web_origins: list[str] = field(default_factory=lambda: [
-        o.strip() for o in _env("WEB_ORIGINS", "http://localhost:3000").split(",") if o.strip()])
+    web_origins: list[str] = field(
+        default_factory=lambda: [
+            o.strip() for o in _env("WEB_ORIGINS", "http://localhost:3000").split(",") if o.strip()
+        ]
+    )
 
     # LLM tips: "ollama" (default, local), "api" (any OpenAI-compatible chat API) or "template" (no LLM)
     llm_provider: str = _env("LLM_PROVIDER", "ollama")

@@ -55,12 +55,15 @@ class Fusion(nn.Module):
     def __init__(self, sizes: dict[str, int]):
         super().__init__()
         # One encoder per input type. LayerNorm first: puts each block on a similar scale.
-        self.encoders = nn.ModuleDict({
-            name: nn.Sequential(nn.LayerNorm(d), nn.Linear(d, HIDDEN), nn.GELU(), nn.Dropout(DROPOUT))
-            for name, d in sizes.items()
-        })
-        self.head = nn.Sequential(nn.Linear(HIDDEN * len(sizes), HIDDEN), nn.GELU(), nn.Dropout(DROPOUT),
-                                  nn.Linear(HIDDEN, 1))
+        self.encoders = nn.ModuleDict(
+            {
+                name: nn.Sequential(nn.LayerNorm(d), nn.Linear(d, HIDDEN), nn.GELU(), nn.Dropout(DROPOUT))
+                for name, d in sizes.items()
+            }
+        )
+        self.head = nn.Sequential(
+            nn.Linear(HIDDEN * len(sizes), HIDDEN), nn.GELU(), nn.Dropout(DROPOUT), nn.Linear(HIDDEN, 1)
+        )
 
     def forward(self, xs: dict[str, torch.Tensor]) -> torch.Tensor:
         joined = torch.cat([enc(xs[name]) for name, enc in self.encoders.items()], dim=1)
@@ -108,7 +111,7 @@ def main() -> None:
         perm = torch.randperm(n, device=dev)
         total = 0.0
         for i in range(0, n, BATCH):
-            idx = perm[i:i + BATCH]
+            idx = perm[i : i + BATCH]
             opt.zero_grad()
             loss = loss_fn(model({k: v[idx] for k, v in X["train"].items()}), y["train"][idx])
             loss.backward()
@@ -133,11 +136,13 @@ def main() -> None:
     val = evaluate(parts["val"]["ECR"], val_pred)
     test = evaluate_with_ci(parts["test"]["ECR"], test_pred)
     # Saved by Id so final.py can average fusion with LightGBM video by video.
-    pd.concat([parts["val"][["Id", "split"]].assign(pred=val_pred),
-               parts["test"][["Id", "split"]].assign(pred=test_pred)]).to_parquet(RESULTS / "fusion_preds.parquet",
-                                                                                 index=False)
-    print(f"fusion: best epoch {best_epoch}/{len(history)} ({time.time() - start:.0f}s on {dev}) | "
-          f"val SROCC {val['srocc']:.3f} | test SROCC {fmt(test)} | PLCC {fmt(test, 'plcc')} | MAE {test['mae']:.3f}")
+    pd.concat(
+        [parts["val"][["Id", "split"]].assign(pred=val_pred), parts["test"][["Id", "split"]].assign(pred=test_pred)]
+    ).to_parquet(RESULTS / "fusion_preds.parquet", index=False)
+    print(
+        f"fusion: best epoch {best_epoch}/{len(history)} ({time.time() - start:.0f}s on {dev}) | "
+        f"val SROCC {val['srocc']:.3f} | test SROCC {fmt(test)} | PLCC {fmt(test, 'plcc')} | MAE {test['mae']:.3f}"
+    )
 
     h = pd.DataFrame(history)
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.6))
@@ -157,14 +162,26 @@ def main() -> None:
     plt.close(fig)
 
     MODEL_OUT.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"state_dict": best_state, "blocks": blocks, "stats": {k: [a.tolist() for a in v] for k, v in stats.items()}},
-               MODEL_OUT)
-    (RESULTS / "fusion.json").write_text(json.dumps({"val": val, "test": test, "best_epoch": best_epoch,
-                                                     "epochs_run": len(history), "history": history}, indent=2))
-    log_experiment(name="subset fusion (PyTorch)", model="fusion MLP", feature_group="all (raw embeddings)",
-                   val=val, test=test, takeaway=f"Best at epoch {best_epoch}; early-stopped on val SROCC.",
-                   params={"hidden": HIDDEN, "dropout": DROPOUT, "lr": LR, "weight_decay": WEIGHT_DECAY,
-                           "best_epoch": best_epoch}, experiment="virallens-subset")
+    torch.save(
+        {"state_dict": best_state, "blocks": blocks, "stats": {k: [a.tolist() for a in v] for k, v in stats.items()}},
+        MODEL_OUT,
+    )
+    (RESULTS / "fusion.json").write_text(
+        json.dumps(
+            {"val": val, "test": test, "best_epoch": best_epoch, "epochs_run": len(history), "history": history},
+            indent=2,
+        )
+    )
+    log_experiment(
+        name="subset fusion (PyTorch)",
+        model="fusion MLP",
+        feature_group="all (raw embeddings)",
+        val=val,
+        test=test,
+        takeaway=f"Best at epoch {best_epoch}; early-stopped on val SROCC.",
+        params={"hidden": HIDDEN, "dropout": DROPOUT, "lr": LR, "weight_decay": WEIGHT_DECAY, "best_epoch": best_epoch},
+        experiment="virallens-subset",
+    )
 
 
 if __name__ == "__main__":
