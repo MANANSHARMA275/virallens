@@ -22,3 +22,6 @@ mlruns/
 
 # Trained model files (never committed)
 /models/
+
+# Logs from long background jobs
+/logs/
