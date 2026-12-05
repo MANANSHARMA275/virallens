@@ -25,7 +25,6 @@ bundle in models/serving/ (models, PCAs, text model, meta.json with features, me
 from __future__ import annotations
 
 import json
-import math
 import pickle
 import shutil
 import subprocess
@@ -42,7 +41,7 @@ import pandas as pd
 
 from virallens.features.pca import apply_pcas, fit_pcas
 from virallens.models.ablation import HANDCRAFTED, PARAMS, load_subset
-from virallens.models.evaluate import evaluate, evaluate_with_ci, fmt
+from virallens.models.evaluate import conformal_offset, evaluate, evaluate_with_ci, fmt
 
 ROOT = Path(__file__).resolve().parents[3]
 RESULTS = ROOT / "results"
@@ -112,19 +111,6 @@ def tune(parts, cols) -> tuple[lgb.Booster, dict, dict]:
         if best is None or v["srocc"] > best[2]["srocc"]:
             best = (m, g, v)
     return best
-
-
-def conformal_offset(y: np.ndarray, lo: np.ndarray, hi: np.ndarray, level: float = LEVEL) -> float:
-    """How much to widen [lo, hi] so that `level` of these videos fall inside (split-conformal, CQR).
-
-    For each video, the "miss" is how far the truth lies outside its range (negative when inside).
-    The level-quantile of the misses is the widening needed. The (n + 1) correction makes the
-    guarantee hold for a NEW video, not just for these ones.
-    """
-    miss = np.maximum(lo - y, y - hi)
-    n = len(y)
-    q = min(1.0, math.ceil((n + 1) * level) / n)
-    return float(np.quantile(miss, q, method="higher"))
 
 
 def coverage_ci(y, lo, hi, seed: int = 42) -> dict:

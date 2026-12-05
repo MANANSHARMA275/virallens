@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from virallens.features.tabular import SERVING_FEATURES, build
-from virallens.models.final import conformal_offset
+from virallens.models.evaluate import conformal_offset
 from virallens.serving import pipeline
 
 

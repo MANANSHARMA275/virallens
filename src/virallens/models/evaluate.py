@@ -7,6 +7,8 @@ evaluate_with_ci(y_true, y_pred)  -> the same, plus 95% intervals, e.g. "srocc_l
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 from scipy.stats import pearsonr, rankdata
 
@@ -67,3 +69,17 @@ def fmt(scores: dict[str, float], metric: str = "srocc") -> str:
     if lo is None or np.isnan(lo):
         return f"{v:.3f}"
     return f"{v:.3f} [{lo:.3f}, {hi:.3f}]"
+
+
+# Lives here (not in models/final.py) so tests and the app can use it without the training stack (MLflow).
+def conformal_offset(y: np.ndarray, lo: np.ndarray, hi: np.ndarray, level: float = 0.8) -> float:
+    """How much to widen [lo, hi] so that `level` of these videos fall inside (split-conformal, CQR).
+
+    For each video, the "miss" is how far the truth lies outside its range (negative when inside).
+    The level-quantile of the misses is the widening needed. The (n + 1) correction makes the
+    guarantee hold for a NEW video, not just for these ones.
+    """
+    miss = np.maximum(lo - y, y - hi)
+    n = len(y)
+    q = min(1.0, math.ceil((n + 1) * level) / n)
+    return float(np.quantile(miss, q, method="higher"))
