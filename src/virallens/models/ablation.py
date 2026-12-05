@@ -40,7 +40,7 @@ SUBSET = FEAT / "subset_matrix.parquet"
 
 HANDCRAFTED = [
     "duration_s",
-    "fps",
+    # no "fps": it describes how the file was encoded, not the content (train/serve skew; DECISIONS.md)
     "is_vertical",
     "cuts",
     "cuts_per_min",

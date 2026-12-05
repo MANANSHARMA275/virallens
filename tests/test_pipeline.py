@@ -267,3 +267,20 @@ def test_similar_excludes_the_query_and_sorts_by_similarity(monkeypatch):
     assert result[0][1] > result[1][1]
     with pytest.raises(KeyError):
         sim.similar("not-a-video")
+
+
+def test_app_similar_index_is_train_only_and_stats_only():
+    """The app's look-alikes: train-split videos only, and no Id or other identifying column."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    stats_file, vec_file = root / "models/serving/similar_stats.parquet", root / "models/serving/similar_vectors.npy"
+    if not (stats_file.exists() and vec_file.exists()):
+        pytest.skip("app bundle not built (needs the private data)")
+    from virallens.models.splits import load_splits
+
+    stats = pd.read_parquet(stats_file)
+    assert list(stats.columns) == ["hook_score", "hook_decile", "duration_s", "cuts_first3s", "has_audio"]
+    embedded = set(pd.read_parquet(root / "data/features/embeddings.parquet", columns=["Id"])["Id"])
+    n_train_videos = len(set(load_splits().query("split == 'train'")["Id"]) & embedded)
+    assert np.load(vec_file).shape == (len(stats), 512) and len(stats) == n_train_videos

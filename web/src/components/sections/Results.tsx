@@ -35,20 +35,21 @@ function Metric({ label, value, lo, hi, note, fmt = (v: number) => v.toFixed(3) 
   );
 }
 
-/** Ablation: test Spearman per feature group, bars with 95% interval whiskers.
+/** Ablation: VALIDATION Spearman per input set, bars with 95% bootstrap whiskers (test is scored once,
+ * for the chosen model only, so the comparison between rows lives on the validation videos).
  * HTML, not SVG: an SVG shrinks its text with the screen (unreadable on a phone), while HTML rows can put
  * the long labels above the bars on small screens and beside them on large ones. */
 function Ablation() {
   const rows = [...site.ablation].sort((a, b) => b.value - a.value);
   const max = Math.max(0.6, ...rows.map((r) => r.hi));
   const pos = (v: number) => (Math.max(0, v) / max) * 100;
-  const chosen = site.final.name.match(/\((.*)\)/)?.[1];
+  const chosen = site.final.choice;
   const ticks = [0, 0.2, 0.4, 0.6].filter((t) => t <= max);
   const track = "relative h-6 flex-1";
   const valueCol = "w-[7.5rem] shrink-0";
   return (
     <div role="img" aria-labelledby="abl-title" aria-describedby="abl-desc">
-      <p id="abl-title" className="sr-only">Ablation: test Spearman correlation by feature group</p>
+      <p id="abl-title" className="sr-only">Ablation: validation Spearman correlation by input set</p>
       <p id="abl-desc" className="sr-only">
         {rows.map((r) => `${r.label}: ${r.value} (95% CI ${r.lo} to ${r.hi})`).join("; ")}
       </p>
@@ -164,7 +165,7 @@ export default function Results() {
     return () => ctx.revert();
   }, [reduced]);
 
-  const cmp = F.compared as Record<string, { val_srocc: number; test_srocc: number; lo: number; hi: number }>;
+  const C = F.context;
   return (
     <section ref={ref} id="results" className="relative border-t border-line py-28 md:py-40" aria-labelledby="results-title">
       <SectionIntro index="06" label="Results" id="results-title" title={<>Honest numbers</>}>
@@ -190,10 +191,9 @@ export default function Results() {
         <div className="md:col-span-4">
           <h3 className="display text-[clamp(2.2rem,3.5vw,3.4rem)]">What actually predicts a hook?</h3>
           <p className="mt-6 text-lg leading-snug text-paper/80">
-            Ablation: the same model trained on one kind of information at a time, on the {F.n.test}
-            <Ph /> test videos.
-            The highlighted bar is what the app uses. Whiskers show the 95% interval: where they overlap, the
-            difference may be luck.
+            Ablation: each row adds one kind of information, scored on the same {F.n.val}
+            <Ph /> validation videos. The highlighted bar is what the app uses. Whiskers show the 95% interval:
+            where they overlap, the difference may be luck.
           </p>
           <p className="mt-6 text-lg leading-snug text-paper/80">
             On all {site.text_model.n_test.toLocaleString("en-US")} test videos, text alone reaches{" "}
@@ -203,18 +203,16 @@ export default function Results() {
             <Ph />{" "}
             for the best simple baseline.
           </p>
-          {cmp.fusion && (
-            <p className="mt-6 text-lg leading-snug text-paper/80">
-              A small PyTorch fusion network scored <span className="num">{cmp.fusion.test_srocc}</span> [{cmp.fusion.lo},{" "}
-              {cmp.fusion.hi}]
-              <Ph />; averaging it with LightGBM, <span className="num">{cmp.average.test_srocc}</span>
-              <Ph />.
-            </p>
-          )}
+          <p className="mt-6 text-lg leading-snug text-paper/80">
+            On the same {F.n.test}
+            <Ph /> test videos, text alone scores <span className="num">{C.text_only.value}</span>
+            <Ph /> and the hand-made video features alone <span className="num">{C.handcrafted_only.value}</span>
+            <Ph />.
+          </p>
         </div>
         <figure className="abl-wrap md:col-span-8">
           <Ablation />
-          <figcaption className="label mt-3">Test Spearman correlation, higher is better</figcaption>
+          <figcaption className="label mt-3">Validation Spearman correlation, higher is better</figcaption>
         </figure>
       </div>
 

@@ -24,10 +24,13 @@
   refuses placeholder numbers.
 - Near-duplicate check (`models/dedup.py`): 7 pairs, 1 cross-split (val-test); 1 test video left out of
   evaluation everywhere via `load_splits()`.
+- T3 skew audit (DECISIONS.md): removed `is_bolt_domain` (hosting) and `fps` (encoding); uploads normalised to
+  the training format (`serving/normalize.py`); text model retrained (`models/text_model.py`) + 5-fold
+  out-of-fold text scores for every train row.
+- T4 look-alike index for the app: 3,136 train-split videos only, stats only (no Ids, titles, frames).
 
 ## In progress / next
-- Link-domain fix: retrain the text-only LightGBM without `is_bolt_domain`, compare old vs new.
-- Then: FAISS index, Phase E (same video val/test sets for every model), real website numbers (milestone b).
+- T5 Phase E: ablation A-G on the same 683 val videos, choice, ranges, test once, real website numbers.
 
 ## Key numbers
 - train 106,192 / val_data 6,000 rows; no duplicate Ids; no Ids shared between files.
@@ -46,8 +49,16 @@
 - Spark: 106,192 rows, 0 duplicates, 10 partitions, 21 jobs / 40 stages, 11-59 s.
 - Baselines (test SROCC, 95% CI): always 0.5 n/a (MAE 0.252); mean by has_title 0.180 [0.165, 0.195];
   mean by hashtag bucket 0.170 [0.154, 0.184].
-- LightGBM (text + simple features, 106k videos): best on val = tabular+TF-IDF+MiniLM, lr 0.02, val SROCC 0.388;
-  **test SROCC 0.394 [0.381, 0.407]**, PLCC 0.410 [0.397, 0.423], MAE 0.221 [0.219, 0.223].
+- Text-only LightGBM (106k videos, tabular+TF-IDF+MiniLM, lr 0.02, 2,142 trees), after removing the link domain:
+
+  | | Val SROCC | Val PLCC | Val MAE | Test SROCC [95% CI] |
+  | --- | --- | --- | --- | --- |
+  | Old (with `is_bolt_domain`, superseded) | 0.388 | 0.404 | 0.223 | 0.394 [0.381, 0.407] |
+  | **New (no hosting features)** | **0.374** | **0.393** | **0.225** | **0.383 [0.369, 0.396]** |
+
+  New test PLCC 0.401 [0.387, 0.413], MAE 0.223 [0.221, 0.225]. The link domain was worth about 0.014 SROCC:
+  real signal in the dataset, but an upload has no link, so the app could never use it.
+  Out-of-fold train SROCC 0.374 (equal to val, so the OOF scores are not over-optimistic).
 - 80% quantile range: test coverage 77.2% [76.6%, 77.9%], mean width 0.70.
 - Handcrafted video/audio (train subset, Spearman with ECR): silence in first 3 s -0.18, seconds to first cut -0.16,
   loudness in first 3 s +0.15, cuts +0.15.
@@ -58,6 +69,14 @@
 - Split with `train_test_split(random_state=42)` put 4,466 of 4,500 subset videos in train (same random sequence as the
   subset sampling) -> split by hash of Id.
 - Java 17 is installed by Homebrew but not on PATH -> Spark job sets JAVA_HOME itself.
+- Link-domain skew: `is_bolt_domain` was a top-5 SHAP feature, but it describes where the dataset hosted the file,
+  and an upload has no link -> removed, text model retrained (val SROCC 0.388 -> 0.374).
+  *Learning:* before training, ask of every feature "can the app compute this from an upload, the same way?"
+- LightGBM + FAISS crash (exit 139, no Python error): on macOS, `faiss` ships its own copy of OpenMP
+  (`libomp.dylib`); LightGBM loads a different one; with both in one process, LightGBM training segfaults.
+  `faulthandler` showed the crash inside LightGBM. Fix: never import both in one process; the app's look-alike
+  search uses plain NumPy (3,136 vectors: exact and fast); FAISS only in the near-duplicate scan.
+  *Learning:* a silent exit 139 is a native crash; `python -X faulthandler` shows where.
 - Spark couldn't resolve this Mac's hostname -> bind the driver to localhost.
 - MLflow 3 refuses a plain folder store -> local SQLite file in mlruns/.
 - LightGBM needed libomp -> `brew install libomp`.

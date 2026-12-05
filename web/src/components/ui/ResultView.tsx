@@ -147,7 +147,7 @@ export default function ResultView({ result }: { result: AnalyzeResult }) {
             <thead className="text-muted">
               <tr className="border-b border-line">
                 <th className="py-3 font-normal">Look-alike</th>
-                <th className="py-3 font-normal">Hook decile (1-10)</th>
+                <th className="py-3 font-normal">Real hook score</th>
                 <th className="py-3 font-normal">Length</th>
                 <th className="py-3 font-normal">Cuts in first 3 s</th>
                 <th className="py-3 font-normal">Sound</th>
@@ -166,7 +166,7 @@ export default function ResultView({ result }: { result: AnalyzeResult }) {
                           <span key={k} className={`h-3 w-[6px] rounded-sm ${k < s.hook_decile ? "bg-accent" : "bg-paper/15"}`} />
                         ))}
                       </span>
-                      {s.hook_decile}
+                      {s.hook_score}
                     </span>
                   </td>
                   <td className="py-3">{s.duration_s.toFixed(1)} s</td>

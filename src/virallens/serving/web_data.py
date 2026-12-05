@@ -31,16 +31,6 @@ LINK_TEST = {
     "dead_mean_ecr": 0.535,
 }
 
-LABELS = {
-    "text": "Text (title + description)",
-    "handcrafted": "Hand-made video + audio",
-    "clip": "CLIP (what it looks like)",
-    "speech": "Speech (Whisper)",
-    "video": "Video only (hand-made + CLIP)",
-    "no_speech": "Everything but speech",
-    "all": "Everything",
-}
-
 
 def ci(d: dict, metric: str = "srocc") -> dict:
     return {"value": round(d[metric], 3), "lo": round(d[f"{metric}_lo"], 3), "hi": round(d[f"{metric}_hi"], 3)}
@@ -50,12 +40,10 @@ def main() -> None:
     train = pd.read_parquet(ROOT / "data" / "parquet" / "train.parquet", columns=["Id"])
     val = pd.read_parquet(ROOT / "data" / "parquet" / "val.parquet", columns=["Id"])
     hand = pd.read_parquet(ROOT / "data" / "features" / "handcrafted.parquet", columns=["Id"])
-    lgbm = json.loads((RESULTS / "lgbm_best.json").read_text())
+    text = json.loads((RESULTS / "text_model.json").read_text())
     base = json.loads((RESULTS / "baselines.json").read_text())
-    abl = json.loads((RESULTS / "ablation.json").read_text())
     final = json.loads((RESULTS / "final.json").read_text())
-    choice = final["choice"]
-    fm = final["metrics"][choice]
+    t, r = final["test"], final["range"]
 
     site = {
         "placeholder": False,
@@ -67,55 +55,41 @@ def main() -> None:
             **LINK_TEST,
         },
         "text_model": {
-            "name": "LightGBM on text + simple features",
-            "n_test": 15930,
-            "srocc": ci(lgbm["test"]),
+            "name": "LightGBM on title + description (all labelled videos)",
+            "n_test": text["n"]["test"],
+            "srocc": ci(text["new"]["test"]),
             "baseline_srocc": ci(base["mean_by_title"]["test"]),
         },
         "final": {
-            "name": f"LightGBM ({final['group']})" if choice == "lgbm" else choice,
+            "choice": final["choice"],
+            "name": f"LightGBM: {final['choice_label']}",
             "n": final["n_videos"],
-            "srocc": {
-                "value": round(fm["test_srocc"], 3),
-                "lo": round(fm["test_srocc_lo"], 3),
-                "hi": round(fm["test_srocc_hi"], 3),
-            },
-            "plcc": {
-                "value": round(fm["test_plcc"], 3),
-                "lo": round(fm["test_plcc_lo"], 3),
-                "hi": round(fm["test_plcc_hi"], 3),
-            },
-            "mae": {
-                "value": round(fm["test_mae"], 3),
-                "lo": round(fm["test_mae_lo"], 3),
-                "hi": round(fm["test_mae_hi"], 3),
-            },
+            "srocc": ci(t["chosen"]),
+            "plcc": ci(t["chosen"], "plcc"),
+            "mae": ci(t["chosen"], "mae"),
             "range_coverage": {
-                "value": round(final["range_test"]["coverage"], 3),
-                "lo": round(final["range_test"]["coverage_lo"], 3),
-                "hi": round(final["range_test"]["coverage_hi"], 3),
-                "raw": round(final["range_test_raw"]["coverage"], 3),
-                "width": round(final["range_test"]["mean_width"], 2),
+                "value": round(r["test"]["coverage"], 3),
+                "lo": round(r["test"]["coverage_lo"], 3),
+                "hi": round(r["test"]["coverage_hi"], 3),
+                "raw": round(r["test_raw"]["coverage"], 3),
+                "width": round(r["test"]["mean_width"], 2),
             },
-            "compared": {
-                k: {
-                    "val_srocc": round(v["val_srocc"], 3),
-                    "test_srocc": round(v["test_srocc"], 3),
-                    "lo": round(v["test_srocc_lo"], 3),
-                    "hi": round(v["test_srocc_hi"], 3),
-                }
-                for k, v in final["metrics"].items()
+            "context": {  # same test videos, scored once
+                "text_only": ci(t["text_only"]),
+                "handcrafted_only": ci(t["handcrafted_only"]),
+                "always_half_mae": round(t["always_half_mae"], 3),
+            },
+            "too_close_points": round(final["too_close"]["threshold"] * 100),
+            "same_creator": {
+                "n_far": final["same_creator_check"]["far_from_train"]["n"],
+                "srocc_far": round(final["same_creator_check"]["far_from_train"]["srocc"], 3),
             },
         },
+        # Ablation rows are compared on VALIDATION (test is scored once, for three models only).
         "ablation": [
-            {
-                "group": g,
-                "label": LABELS.get(g, g),
-                "n_features": r["n_features"],
-                "val_srocc": round(r["val"]["srocc"], 3),
-                **ci(r["test"]),
-            }
-            for g, r in abl.items()
+            {"group": k, "label": a["label"], **ci(a["val"])}
+            for k, a in final["ablation"].items()
+            if "srocc" in a["val"]
         ],
     }
     write(site)
@@ -125,7 +99,8 @@ def placeholder() -> dict:
     """Same shape as the real file. Model metrics are obviously round made-up values; dataset counts are
     the real facts. Everything is labelled "placeholder" on the site while this flag is true."""
     m = {"value": 0.3, "lo": 0.25, "hi": 0.35}
-    groups = ["text", "handcrafted", "clip", "speech", "video", "no_speech", "all"]
+    rows = ["Text only (title + description)", "Hand-made video + audio", "+ text score",
+            "+ CLIP (what it looks like)", "+ Whisper (what is said)", "PyTorch fusion (all inputs)"]  # fmt: skip
     return {
         "placeholder": True,
         "dataset": {
@@ -134,35 +109,34 @@ def placeholder() -> dict:
             "videos_downloaded": 4500,
             "per_decile": 450,
             **LINK_TEST,
-        },
+        },  # fmt: skip
         "text_model": {
-            "name": "LightGBM on text + simple features",
-            "n_test": 15930,
+            "name": "LightGBM on title + description (all labelled videos)",
+            "n_test": 15929,
             "srocc": m,
             "baseline_srocc": {"value": 0.2, "lo": 0.15, "hi": 0.25},
-        },
+        },  # fmt: skip
         "final": {
-            "name": "LightGBM (no_speech)",
-            "n": {"train": 3000, "val": 700, "test": 700},
+            "choice": "E",
+            "name": "LightGBM: + CLIP (what it looks like)",
+            "n": {"train": 3136, "val": 683, "test": 680},
             "srocc": m,
             "plcc": m,
             "mae": {"value": 0.2, "lo": 0.19, "hi": 0.21},
             "range_coverage": {"value": 0.8, "lo": 0.77, "hi": 0.83, "raw": 0.75, "width": 0.7},
-            "compared": {
-                k: {"val_srocc": 0.3, "test_srocc": 0.3, "lo": 0.25, "hi": 0.35} for k in ("lgbm", "fusion", "average")
-            },
+            "context": {"text_only": m, "handcrafted_only": m, "always_half_mae": 0.25},
+            "too_close_points": 5,
+            "same_creator": {"n_far": 300, "srocc_far": 0.3},
         },
         "ablation": [
             {
-                "group": g,
-                "label": LABELS[g],
-                "n_features": 10,
-                "val_srocc": 0.1 + 0.05 * i,
+                "group": "BCDEFG"[i],
+                "label": label,
                 "value": 0.1 + 0.05 * i,
                 "lo": 0.05 + 0.05 * i,
                 "hi": 0.15 + 0.05 * i,
-            }
-            for i, g in enumerate(groups)
+            }  # fmt: skip
+            for i, label in enumerate(rows)
         ],
     }
 

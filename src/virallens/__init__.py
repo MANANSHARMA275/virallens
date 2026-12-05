@@ -1,10 +1,8 @@
 """ViralLens: predict the hook score of short videos."""
 
-# On macOS, FAISS and LightGBM each ship their own copy of the OpenMP library (used for running loops
-# on several CPU cores). If LightGBM's copy loads first, FAISS crashes with a segmentation fault in
-# its first multi-core search. Loading FAISS first makes the two work together. Python always runs
-# this file before any virallens module, so this one import fixes the order everywhere.
-try:
-    import faiss  # noqa: F401
-except ImportError:  # FAISS is optional for code that doesn't search vectors
-    pass
+# Note for macOS: FAISS and LightGBM each ship their own copy of the OpenMP library (used to run loops
+# on several CPU cores). In one process, whichever loads second crashes with a segmentation fault
+# (FAISS searches after LightGBM; LightGBM training after FAISS). No import order fixes both, so the
+# project never uses the two in the same process: FAISS only in the offline index/near-duplicate
+# scripts, and the app searches look-alikes with plain NumPy (the same exact maths as IndexFlatIP).
+# On Linux (Docker) both share one OpenMP, but one rule everywhere is simpler. See docs/learn.

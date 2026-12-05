@@ -47,6 +47,7 @@ def fake_analyze(path, title=None, description=None) -> dict:
         "similar": [
             {
                 "similarity": round(0.93 - i * 0.02, 3),
+                "hook_score": d * 10 - 5,
                 "hook_decile": d,
                 "duration_s": dur,
                 "cuts_first3s": c,
