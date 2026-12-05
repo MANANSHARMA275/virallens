@@ -17,10 +17,12 @@ Measured with `docker stats` on the full stack (5 Dec, after 3 analyses + 1 comp
 | website (runs on Vercel instead) | 46 MB |
 
 About **1.6 GB** for the backend, plus ~0.5 GB for Ubuntu and Docker, plus peaks while a video is decoded.
-- **Recommended: t4g.medium** (2 vCPU, 4 GB, ARM): about **$25/month**, or t3.medium (x86) about $30/month.
-- **Disk:** 30 GB gp3 (about $2.40/month). The backend image is 3.7 GB (the Python environment is 2.0 GB, of
-  which CPU-only PyTorch for CLIP is 0.7 GB; no CUDA), the CLIP/MiniLM weights add 1.3 GB, and Docker's build
-  cache adds a few GB more while building on the server.
+- **Recommended: a 4 GB server.** On a new account's Free plan that is **c7i-flex.large** (x86, section 1b);
+  on a Paid plan **t4g.medium** (2 vCPU, 4 GB, ARM, about **$25/month**) or t3.medium (x86, about $30/month).
+- **Disk: an EBS root volume of at least 30 GB gp3** (about $2.40/month; the launch page's default of 8 GB is
+  too small). Ubuntu takes ~5 GB, the backend image 3.7 GB (Python environment 2.0 GB, of which CPU-only
+  PyTorch is 0.7 GB; no CUDA), Docker's build cache ~5.5 GB while building on the server, the CLIP/MiniLM
+  weights 1.3 GB, plus room for logs and the next build.
 - **Public IP:** AWS charges for every public IPv4 address, about $3.60/month.
 - **Tips:** keep the server's default **rule-based** tips (`LLM_PROVIDER=template`). A local LLM (Ollama with
   llama3.2:3b) needs about 2.5 GB more, so a t4g.large (8 GB, about $49/month), and the first tip after a
@@ -29,16 +31,43 @@ About **1.6 GB** for the backend, plus ~0.5 GB for Ubuntu and Docker, plus peaks
 
 Rough total: **about $31/month** (t4g.medium + disk + IP). Stop the instance when you're not demoing it.
 
+## 1b. New AWS account? The Free plan and which server fits
+New AWS accounts (since July 2025) choose a **Free plan** or a **Paid plan**. The Free plan gives **$100 in
+credits at sign-up and up to $100 more** for trying services (up to $200), for **6 months or until the
+credits run out**, whichever comes first.
+- **Instance types allowed on the Free plan** (AWS's "Free tier eligible" list): t3.micro, t3.small,
+  t4g.micro, t4g.small, t8i.micro, t8i.small, t9g.micro, t9g.small, **c7i-flex.large**, m7i-flex.large.
+  Check the current list yourself:
+  `aws ec2 describe-instance-types --filters Name=free-tier-eligible,Values=true --query "InstanceTypes[].InstanceType"`
+- **t4g.medium is not on that list.** AWS's pages don't say in one sentence that the Free plan refuses it,
+  but they say the Free plan is "limited from accessing a subset of AWS services and offerings"; expect the
+  launch to be refused until you upgrade to the Paid plan.
+- **Which one fits ~1.65 GB:** the *.small types have 2 GB, which is too tight (1.65 GB for the app + about
+  0.5 GB for Ubuntu and Docker; the swap file would make every analysis crawl). The smallest eligible type
+  with room is **c7i-flex.large: 2 vCPU, 4 GB, x86 (Intel)**. m7i-flex.large (8 GB, x86) only if you want a
+  local LLM later.
+- **x86, not ARM:** the image builds for the server's own architecture by itself; the Dockerfile pins the
+  ffmpeg 9.1 build for both (arm64 and amd64, each with its own checksum). Because x86 ffmpeg may round
+  differently from the Mac's ARM build, the last step (section 10) runs the parity test **on the server**.
+- On the EC2 launch page choose **Ubuntu 24.04 LTS (x86_64)** for c7i-flex.large (arm64 is only for t4g).
+- The credits pay for the instance, its disk and its public IP. **When the Free plan ends (6 months or the
+  credits are used up) AWS suspends the account; after 90 days without upgrading it is erased.** Upgrade to
+  the Paid plan before then if you want to keep the server, or download anything you need.
+
 ## 2. AWS account and EC2 server (you)
-1. Create an AWS account, turn on MFA for the root user, and set a **billing alarm** (Billing -> Budgets,
-   e.g. $40/month) before launching anything.
-2. EC2 -> Launch instance: **Ubuntu 24.04 LTS (arm64)**, type **t4g.medium**, 30 GB gp3, a new key pair
+1. Create an AWS account and turn on MFA for the root user.
+2. **Before launching anything, two budget alerts** (Billing and Cost Management -> Budgets -> Create budget
+   -> "Monthly cost budget"): one at **$10** and one at **$25**, each emailing you at 80% of the actual
+   amount and at 100% of the forecast. On the Free plan the credits pay first, so an alert means real money
+   or credits running out fast. (Budgets are checked a few times a day, not instantly.)
+3. EC2 -> Launch instance: **Ubuntu 24.04 LTS** (x86_64 for c7i-flex.large, arm64 for t4g), the instance type
+   from section 1/1b, **storage: 30 GB gp3** (change it from the default 8 GB), a new key pair
    (download the .pem and keep it private).
-3. Security group: allow **22** (SSH) from your IP only, and **80 + 443** from anywhere. Nothing else
+4. Security group: allow **22** (SSH) from your IP only, and **80 + 443** from anywhere. Nothing else
    (not 8000: the API is only reachable through Caddy).
-4. Allocate an **Elastic IP** and attach it to the instance, so the address (and the HTTPS name below)
+5. Allocate an **Elastic IP** and attach it to the instance, so the address (and the HTTPS name below)
    doesn't change when the server restarts.
-5. Connect: `ssh -i your-key.pem ubuntu@<elastic-ip>`.
+6. Connect: `ssh -i your-key.pem ubuntu@<elastic-ip>`.
 
 ## 3. Code, models and setup on the server
 ```bash
@@ -120,7 +149,47 @@ passes like on the Mac (mean 0.0047, max 0.022; 6 Dec).
 - The parity test is run on the server itself as the last deploy step (section 10).
 
 ## 9. Costs and safety checklist
-- Billing alarm set; stop the instance when not in use (you still pay for the disk and the IP).
+- Budget alerts at $10 and $25 set (section 2).
+- **Stop the instance when you're not demoing it.** EC2 console -> Instances -> select it -> Instance state ->
+  **Stop** (not Terminate: that deletes it). Start it again the same way; the Elastic IP, the sslip.io name,
+  the disk and the containers (`restart: unless-stopped`) come back by themselves in a few minutes. While
+  stopped you pay only for the 30 GB disk (~$2.40/month) and the Elastic IP (~$3.60/month). From a terminal
+  with the AWS CLI: `aws ec2 stop-instances --instance-ids i-...` / `aws ec2 start-instances --instance-ids i-...`.
 - No AWS keys on the server or in the repository: nothing here needs them.
 - `.env` stays on the server only (never commit it).
 - Uploads are deleted after each job, and anything older than an hour is cleaned up.
+
+## 10. Last step: run the parity test ON the server
+The server can compute features slightly differently from the Mac (x86 vs ARM, another CPU's maths
+library), so check it there, once, with a small **parity kit**: 10 validation videos (15 MB), the features
+and predictions training stored for them, and their titles/descriptions.
+```bash
+# 1. on your Mac, from the project folder: build the kit and copy it over
+uv run --no-sync python -m virallens.parity_kit build parity-kit
+rsync -avz -e "ssh -i your-key.pem" parity-kit ubuntu@<elastic-ip>:~/
+
+# 2. on the server, in ~/virallens: run the test inside the worker image (installs pytest for this run only)
+docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml run --rm --no-deps --user root \
+  -e PARITY_DATA=/kit -v "$HOME/parity-kit:/kit:ro" -v "$PWD/tests:/app/tests:ro" worker \
+  sh -c "uv pip install -q --python /opt/venv/bin/python pytest && \
+         python -m pytest -m slow -s -q -p no:cacheprovider tests/test_serving_skew.py"
+
+# 3. delete the kit from BOTH machines (other people's videos and text; never commit it)
+rm -rf ~/parity-kit                     # on the server
+rm -rf parity-kit                       # on your Mac
+```
+Pass = `5 passed` and a mean prediction difference <= 0.005 (on the Mac and in Docker on the Mac: 0.0047).
+If it fails, don't go live: note which test failed and the printed differences, and compare with the Mac.
+
+## 11. Pushing to GitHub from your Mac (Manan)
+Claude doesn't push; you do, from your own Terminal. This Mac has an old GitHub login stored without the
+`workflow` permission, so skip the stored login for this one command and use your token:
+```bash
+cd ~/projects/virallens
+git -c credential.helper= push origin main
+#   Username: MANANSHARMA275
+#   Password: <your personal access token>   (not your GitHub password)
+```
+The token needs the **repo** and **workflow** scopes (classic token), or for a fine-grained token: this
+repository, Contents: read and write, Workflows: read and write. Then check CI (no login needed):
+`curl -s "https://api.github.com/repos/MANANSHARMA275/virallens/actions/runs?per_page=1"`.
