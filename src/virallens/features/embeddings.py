@@ -61,13 +61,16 @@ def grab_frame(path: Path, t: float):
     """One frame at time t as a PIL image (224 px on the short side, which CLIP expects anyway)."""
     from PIL import Image
 
-    # -ss before -i = fast seek to the nearest keyframe, then decode forward to t.
-    cmd = ["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", str(path), "-frames:v", "1",
-           "-vf", "scale='if(gt(iw,ih),-2,224)':'if(gt(iw,ih),224,-2)'", "-f", "image2pipe", "-vcodec", "png", "-"]
-    data = subprocess.run(cmd, capture_output=True, timeout=60, check=True).stdout
-    if not data:
-        raise ValueError(f"no frame at {t:.2f}s")
-    return Image.open(io.BytesIO(data)).convert("RGB")
+    # Some files report a longer duration than their video track really has (e.g. the audio runs on),
+    # so a late time can land after the last frame. Then try a bit earlier, and finally halfway.
+    for when in (t, max(0.0, t - 1.0), max(0.0, t - 3.0), t / 2):
+        # -ss before -i = fast seek to the nearest keyframe, then decode forward to the time.
+        cmd = ["ffmpeg", "-v", "error", "-ss", f"{when:.3f}", "-i", str(path), "-frames:v", "1",
+               "-vf", "scale='if(gt(iw,ih),-2,224)':'if(gt(iw,ih),224,-2)'", "-f", "image2pipe", "-vcodec", "png", "-"]
+        data = subprocess.run(cmd, capture_output=True, timeout=60, check=True).stdout
+        if data:
+            return Image.open(io.BytesIO(data)).convert("RGB")
+    raise ValueError(f"no frame at {t:.2f}s or earlier")
 
 
 def video_frames(path: Path):
@@ -79,9 +82,13 @@ def video_frames(path: Path):
 
 
 def duration_of(path: Path) -> float:
-    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+    """Length of the VIDEO track. A file's overall duration can be longer (one video here has 11.8 s of
+    picture but 73.8 s of audio), and frames past the end of the picture don't exist."""
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                          "stream=duration:format=duration", "-of", "default=nw=1:nk=1", str(path)],
                          capture_output=True, text=True, timeout=30, check=True).stdout
-    return float(out.strip())
+    values = [float(v) for v in out.split() if v not in ("", "N/A")]
+    return values[0]  # stream duration comes first; the format duration is the fallback
 
 
 def device() -> str:
