@@ -2,16 +2,26 @@
 
 import { useEffect, useRef } from "react";
 
+import { Ph } from "@/components/ui/Placeholder";
 import { gsap } from "@/lib/gsap";
 import { useReducedMotion } from "@/lib/hooks";
 
 /** A number that counts up from 0 when it scrolls into view. Server-rendered with its final value. */
-export default function Counter({ value, decimals = 0, suffix = "", prefix = "", className = "" }: {
+export default function Counter({
+  value,
+  decimals = 0,
+  suffix = "",
+  prefix = "",
+  className = "",
+  placeholder = false,
+}: {
   value: number;
   decimals?: number;
   suffix?: string;
   prefix?: string;
   className?: string;
+  /** show the "placeholder" tag next to the number while results are placeholders */
+  placeholder?: boolean;
 }) {
   const el = useRef<HTMLSpanElement>(null);
   const reduced = useReducedMotion();
@@ -49,8 +59,11 @@ export default function Counter({ value, decimals = 0, suffix = "", prefix = "",
   }, [value, reduced]);
 
   return (
-    <span ref={el} className={`num ${className}`}>
-      {format(value)}
-    </span>
+    <>
+      <span ref={el} className={`num ${className}`}>
+        {format(value)}
+      </span>
+      {placeholder && <Ph />}
+    </>
   );
 }

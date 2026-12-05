@@ -111,7 +111,8 @@ function HeroPhone({ progress, reduced, mobile, halftone }: {
       rx: 0.1 - p * 0.35 - (reduced ? 0 : pointer.y * 0.1),
       rz: 0.06 - p * 0.18,
       x: (mobile ? 0 : 1.45) - p * (mobile ? 0 : 2.6),
-      y: (mobile ? -0.55 : -0.05) + p * 0.9 + float,
+      // Mobile: the headline fills the lower half, so the phone sits in the empty top part.
+      y: (mobile ? 0.95 : -0.05) + p * 0.9 + float,
       z: p * 1.1,
     };
     const k = 4;
@@ -123,7 +124,7 @@ function HeroPhone({ progress, reduced, mobile, halftone }: {
     g.position.z = THREE.MathUtils.damp(g.position.z, target.z, k, dt);
   });
   return (
-    <group ref={ref} scale={mobile ? 0.82 : 1}>
+    <group ref={ref} scale={mobile ? 0.6 : 1}>
       <Phone video="/media/hook-loop.mp4" halftone={halftone} />
     </group>
   );

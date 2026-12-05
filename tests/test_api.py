@@ -96,6 +96,7 @@ def test_analyze_creates_job_and_returns_result(video_6s, fake_model):
     assert j["result"]["hook_percentile"] == 64
     assert j["result"]["range"] == {"low": 40, "high": 85, "level": 80}
     assert "_contrib" not in j["result"]  # internal fields never leave the worker
+    assert j["result"]["tips"]["source"] == "template" and len(j["result"]["tips"]["tips"]) == 3
     assert not any(__import__("pathlib").Path(p).exists() for p in fake_model)  # upload deleted
 
 

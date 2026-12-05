@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import site from "@/data/site.json";
+import { ph, site } from "@/lib/site";
 import { gsap } from "@/lib/gsap";
 import { useReducedMotion } from "@/lib/hooks";
 
@@ -14,7 +14,7 @@ const STEPS = [
   },
   {
     title: "Into the model",
-    text: `CLIP reads the pictures, hand-made features measure cuts, motion and loudness, MiniLM reads the text. LightGBM weighs them, trained on ${site.final.n.train.toLocaleString("en-US")} labelled videos.`,
+    text: `CLIP reads the pictures, hand-made features measure cuts, motion and loudness, MiniLM reads the text. LightGBM weighs them, trained on ${ph(site.final.n.train.toLocaleString("en-US"))} labelled videos.`,
   },
   { title: "A score, with honest error bars", text: "Your hook percentile, an 80% range, and the top reasons behind it." },
 ];

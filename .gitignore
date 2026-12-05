@@ -29,3 +29,10 @@ mlruns/
 # Generated hero clip (self-made, but video files stay out of git until decided):
 # regenerate with `uv run python web/scripts/make_hero_clip.py`
 /web/public/media/*.mp4
+
+# Playwright MCP console logs
+.playwright-mcp/
+
+# Screenshots: only the handful used by the README (docs/screenshots/*.png) are tracked.
+# Full review sets live in subfolders (e.g. milestone-a/) and stay local; they are zipped for review.
+docs/screenshots/*/

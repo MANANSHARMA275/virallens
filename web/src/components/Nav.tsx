@@ -13,6 +13,9 @@ export default function Nav() {
       <a href="#analyze" className="sr-only-focusable btn btn-accent fixed top-3 left-3 z-[60]">
         Skip to the analyzer
       </a>
+      {/* A dark fade behind the bar, so section text scrolling underneath doesn't collide with the links.
+          It is a separate layer because the bar itself uses mix-blend-difference, which would invert it. */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-40 h-20 bg-gradient-to-b from-ink via-ink/85 to-transparent" />
       <header className="fixed inset-x-0 top-0 z-50 mix-blend-difference">
         <div className="mx-auto flex max-w-[1400px] items-center justify-between px-6 py-5 md:px-10">
           <a href="#top" className="font-mono text-sm font-medium tracking-[0.2em] text-paper uppercase">
