@@ -3,8 +3,16 @@
 services:
   api:
     ports: !reset []      # not reachable directly: only through Caddy
+    # The rate limit is per visitor IP. Behind Caddy every request comes from Caddy's address, so the API
+    # reads the visitor's IP from X-Forwarded-For, but ONLY when the request comes from Caddy (fixed
+    # address below). Anyone else's X-Forwarded-For is ignored, so a visitor can't fake an IP. Caddy itself
+    # replaces any X-Forwarded-For a visitor sends with the real address it saw.
+    command: uvicorn virallens.serving.api:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips 172.28.0.10
   caddy:
     image: caddy:2-alpine
+    networks:
+      default:
+        ipv4_address: 172.28.0.10   # fixed, so the API can trust exactly this address
     ports:
       - "80:80"
       - "443:443"
@@ -21,3 +29,10 @@ services:
 volumes:
   caddy_data:
   caddy_config:
+
+# A fixed address range for the app's network, so Caddy's address above never changes.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24

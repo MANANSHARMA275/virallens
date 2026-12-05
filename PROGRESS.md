@@ -93,6 +93,11 @@
   waste was uv's download cache inside the image (1.7 GB) -> BuildKit cache mount (in the P1 commit, to avoid a
   third hour-long download): 5.61 -> **3.67 GB**. Layers: Python env 2.1 GB (torch 683 MB, llvmlite 169 MB,
   pyarrow 155 MB, transformers 122 MB), ffmpeg 272 MB, system libraries 219 MB, Debian 109 MB. Parity unchanged.
+- P3 (6 Dec) proxy headers: the API trusts X-Forwarded-For ONLY from Caddy's fixed address (172.28.0.10 on a
+  fixed 172.28.0.0/24 network; was "*"); locally `--no-proxy-headers`. Tested on the prod compose with Caddy on
+  plain HTTP: a forged `X-Forwarded-For: 6.6.6.6` through Caddy -> the API saw the real client (Caddy overwrites
+  the header); a forged header sent straight to the API from another container -> ignored (the API saw that
+  container's own address). The rate limit keys on that address. Explained in deploy/README.md section 7.
 
 ## In progress / next
 - Not done today (ran out of time after the STOP and the Whisper investigation): the real-stack run (API +

@@ -92,8 +92,19 @@ docker stats --no-stream                            # check memory
   about 4.5 MB per request, so never route uploads through a Next.js API route.
 - Caddy accepts up to 210 MB per request (a compare = two 100 MB videos); the API itself enforces 100 MB per
   video and 5-90 seconds.
-- The API limits each visitor IP to 10 analyses per hour (`RATE_LIMIT_PER_HOUR`); behind Caddy it reads the
-  visitor's IP from `X-Forwarded-For` (uvicorn `--proxy-headers`).
+- The API limits each visitor IP to 10 analyses per hour (`RATE_LIMIT_PER_HOUR`, a compare counts 2).
+
+**Why the API trusts only Caddy (rate limit safety).** Behind Caddy every request reaches the API *from
+Caddy*, so without help all visitors would share one IP and one limit. Proxies solve this with the
+`X-Forwarded-For` header ("the real visitor is 1.2.3.4"). But any visitor can also *send* that header, so
+trusting it from everyone (`--forwarded-allow-ips "*"`) would let someone dodge the limit by sending a new
+fake IP with each request. So:
+- Caddy has a fixed address on the Docker network, `172.28.0.10` (`deploy/docker-compose.prod.yml`).
+- uvicorn runs with `--proxy-headers --forwarded-allow-ips 172.28.0.10`: it reads the header only on
+  requests coming from that address and ignores it from anyone else.
+- Caddy doesn't pass on a visitor's own `X-Forwarded-For`: it writes the address it really saw.
+- Locally (no Caddy) the API runs with `--no-proxy-headers`: the header is never trusted.
+If you ever change the network or put another proxy (e.g. a load balancer) in front, update the address.
 
 ## 8. ffmpeg: the same version as training
 The training features were computed with **ffmpeg 9.1** on the Mac. Debian's own ffmpeg is 7.1, whose
