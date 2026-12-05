@@ -43,3 +43,6 @@ mlruns/
 # Screenshots: only the handful used by the README (docs/screenshots/*.png) are tracked.
 # Full review sets live in subfolders (e.g. milestone-a/) and stay local; they are zipped for review.
 docs/screenshots/*/
+
+# Parity kit for the server check (other people's videos and text): never commit
+parity-kit/

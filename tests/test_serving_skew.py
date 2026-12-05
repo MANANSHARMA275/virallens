@@ -6,12 +6,15 @@ input row, and the final prediction.
 
 Slow (loads CLIP and MiniLM, decodes real videos) and needs data/ and models/serving/, so CI skips it:
     uv run pytest -m slow -q tests/test_serving_skew.py
+On a server, run it on the small parity kit instead of data/ (python -m virallens.parity_kit):
+    PARITY_DATA=/path/to/parity-kit pytest -m slow -q tests/test_serving_skew.py
 
 Prints only numbers: the videos' titles and descriptions are read but never shown.
 """
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import numpy as np
@@ -19,14 +22,15 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-FEAT = ROOT / "data" / "features"
-BUNDLE = ROOT / "models" / "serving"
+DATA = Path(os.environ.get("PARITY_DATA") or ROOT / "data")  # the full data/ folder or a parity kit
+FEAT = DATA / "features"
+BUNDLE = Path(os.environ.get("VIRALLENS_MODEL_DIR") or ROOT / "models" / "serving")  # same setting as the app
 N_VIDEOS = 10
 pytestmark = [
     pytest.mark.slow,
     pytest.mark.skipif(
         not (FEAT / "final_preds.parquet").exists() or not (BUNDLE / "meta.json").exists(),
-        reason="needs data/features and models/serving (run models.final first)",
+        reason="needs data/features (or PARITY_DATA) and models/serving (run models.final first)",
     ),
 ]
 
@@ -36,14 +40,15 @@ def cases():
     """10 val videos (sorted Ids, every 60th: spread over the set), the app's features, and the stored ones."""
     import tempfile
 
+    from virallens.parity_kit import parity_ids
     from virallens.serving import pipeline
     from virallens.serving.normalize import normalize
 
-    preds = pd.read_parquet(FEAT / "final_preds.parquet").query("split == 'val'").sort_values("Id")
-    ids = preds["Id"].iloc[:: len(preds) // N_VIDEOS].head(N_VIDEOS).tolist()
+    preds = pd.read_parquet(FEAT / "final_preds.parquet").query("split == 'val'")
+    ids = parity_ids(preds, N_VIDEOS)
     # RAW title/description (as a user would type them; read-only). Not train.parquet: its text is already
     # stripped, and hashtags are counted BEFORE stripping, so cleaned text loses edge hashtags.
-    raw = pd.read_csv(ROOT / "data/raw/train_data.csv", usecols=["Id", "Title", "Description"], dtype=str)
+    raw = pd.read_csv(DATA / "raw/train_data.csv", usecols=["Id", "Title", "Description"], dtype=str)
     text = raw.set_index("Id").loc[ids]
     del raw
     stored = {
@@ -60,7 +65,7 @@ def cases():
     for vid in ids:
         t, d = text.loc[vid, "Title"], text.loc[vid, "Description"]
         with tempfile.TemporaryDirectory() as tmp:
-            video = normalize(ROOT / "data/videos" / f"{vid}.mp4", tmp)  # exactly what analyze_video does
+            video = normalize(DATA / "videos" / f"{vid}.mp4", tmp)  # exactly what analyze_video does
             feats = pipeline.extract_features(video, None if pd.isna(t) else str(t), None if pd.isna(d) else str(d))
         row = pipeline.model_row(feats, bundle)
         point, _, _ = pipeline.predict(row, bundle)

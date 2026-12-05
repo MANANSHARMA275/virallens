@@ -80,6 +80,11 @@
   for phones: not done (optional).
 - T6 parity test (10 val videos): handcrafted, text, CLIP (cosine >= 0.999) and text score match; predictions
   mean difference 0.0047, max 0.022. README and docs/learn/STUDY_GUIDE.md written.
+- P1 (6 Dec) ffmpeg 9.1 in the image: static BtbN build `n9.1-10-g918444b930` (release autobuild-2026-12-05-12-43),
+  arm64 + amd64, sha256 checked in the Dockerfile, no fallback. Parity INSIDE Docker now passes like on the Mac:
+  hand-made features within 1e-4, predictions mean 0.0047, max 0.022 (was 0.0073 with Debian's 7.1). Found on the
+  way: removing Debian's ffmpeg also removed libgomp1 (LightGBM) and libxcb1/libgl1/libglib2.0 (OpenCV) -> added
+  explicitly + an import check that fails the build (problem 29). Engine: OrbStack (see P2).
 
 ## In progress / next
 - Not done today (ran out of time after the STOP and the Whisper investigation): the real-stack run (API +
@@ -211,3 +216,9 @@ Numbered in the order they happened. *Learning* = the lesson to remember.
     exists. Reproduced and verified in a fresh clone with CI's exact install
     (`uv sync --frozen --no-default-groups --group dev`). *Learning:* run CI's exact install locally before
     pushing; a full local environment hides missing-dependency bugs (same lesson as the Docker MLflow bug).
+29. Hidden system libraries (6 Dec): replacing Debian's ffmpeg with a static build made LightGBM fail to load
+    (`libgomp.so.1` missing) and OpenCV too (`libxcb`, `libGL`). Debian's ffmpeg package had been installing
+    them as side effects, so the image only worked by accident. -> the 4 libraries are installed explicitly,
+    and the build now imports every compiled package (cv2, LightGBM, torch, ...) so a missing library fails the
+    BUILD, not the first upload. Found with `ldd` on every .so file in the image. *Learning:* list what you
+    really depend on; "it works" can rest on something another package happened to install.

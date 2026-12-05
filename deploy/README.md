@@ -94,19 +94,18 @@ docker stats --no-stream                            # check memory
 - The API limits each visitor IP to 10 analyses per hour (`RATE_LIMIT_PER_HOUR`); behind Caddy it reads the
   visitor's IP from `X-Forwarded-For` (uvicorn `--proxy-headers`).
 
-## 8. Known issue before going live: ffmpeg version on Linux
-The training features were computed with **ffmpeg 9.1** on the Mac; the image installs Debian's **ffmpeg
-7.1**, whose scaler gives slightly different pixels. Inside Docker the parity test shows brightness off by
-0.008 and predictions off by 0.007 on average (max 0.023, about 2 points). Scores in Docker matched the Mac
-for the 3 demo videos (79, 9, 45), but the fix is to use ffmpeg 9.1 in the image (see PROGRESS.md). Run the
-parity test on the server after any change:
-```bash
-docker compose run --rm --no-deps --user root -v "$PWD/tests:/app/tests:ro" -v "$PWD/data:/app/data:ro" \
-  -v "$PWD/models/serving:/app/models/serving:ro" worker \
-  sh -c "uv pip install -q --python /opt/venv/bin/python pytest && python -m pytest -m slow -s tests/test_serving_skew.py"
-```
-(This needs `data/features`, `data/videos` and `data/raw` on the server, so it's usually run on a copy of the
-image on your Mac instead.)
+## 8. ffmpeg: the same version as training
+The training features were computed with **ffmpeg 9.1** on the Mac. Debian's own ffmpeg is 7.1, whose
+scaler gives slightly different pixels (parity test in Docker: predictions off by 0.007 on average). So the
+image installs a **static ffmpeg 9.1 build** (BtbN/FFmpeg-Builds), pinned to one dated release and checked
+with sha256 inside the Dockerfile, for both arm64 and amd64. If the download fails or the checksum doesn't
+match, the build fails; it never falls back to Debian's ffmpeg. With 9.1 the parity test inside Docker
+passes like on the Mac (mean 0.0047, max 0.022; 6 Dec).
+- **If a build fails with a 404 on the ffmpeg download:** BtbN deletes old dated releases after a few weeks.
+  Pick a newer `autobuild-...` release that still has an `n9.1` build, copy its two checksums
+  (`linuxarm64` and `linux64` lines) from that release's `checksums.sha256` into the Dockerfile's `ARG`s,
+  and rebuild.
+- The parity test is run on the server itself as the last deploy step (section 10).
 
 ## 9. Costs and safety checklist
 - Billing alarm set; stop the instance when not in use (you still pay for the disk and the IP).
