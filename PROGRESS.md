@@ -42,6 +42,12 @@
   Features that moved most: cuts in the first 3 s (0.15 SD), cuts per minute (0.09 SD), tempo (0.04 SD).
   The earlier "hang" was ffmpeg 9.1's built-in AAC encoder looping forever at 48 kHz/192k on some files;
   exports now use the Mac's AudioToolbox/VideoToolbox encoders, capped with -t, 60 s timeout each.
+- R4 milestone b, real stack (FastAPI + Celery worker + Redis + Postgres + Next.js, tips from Ollama llama3.2:3b),
+  driven from the website: strong hook -> 79 (real percentile 95), weak -> 9 (real 7), no speech -> 45 (real 43).
+  Upload-to-done: 69 s for the first job (Ollama cold start), then 21-23 s; 8 s with everything warm.
+  Compare (original vs first 2 s cut): 79 vs 75 -> "too close to call" (threshold 12 points), 18 s.
+  28 screenshots (1440 + 390 px) -> ~/Desktop/milestone-b.zip. Problem found: the LLM tip leaked a field name
+  ("effect_points: 27.9") -> fixed in R5.
 - T6 parity test (10 val videos): handcrafted, text, CLIP (cosine >= 0.999) and text score match; predictions
   mean difference 0.0047, max 0.022. README and docs/learn/STUDY_GUIDE.md written.
 
