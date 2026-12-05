@@ -47,8 +47,3 @@ function subscribe(onChange: () => void) {
 export function useLiteMode(): boolean | null {
   return useSyncExternalStore(subscribe, isLiteDevice, () => null);
 }
-
-/** Touch-first device: native scrolling feels right there, so no smooth-scroll library. */
-export function isTouchDevice(): boolean {
-  return window.matchMedia("(pointer: coarse)").matches;
-}

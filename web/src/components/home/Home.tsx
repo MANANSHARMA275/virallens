@@ -2,13 +2,14 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import ClipReport, { marks, Transport } from "@/components/report/ClipReport";
 import LazyCanvas from "@/components/three/LazyCanvas";
 import Timeline from "@/components/timeline/Timeline";
 import example from "@/data/example-report.json";
 import type { AnalyzeResult } from "@/lib/api";
+import { useLiteMode } from "@/lib/device";
 import { useReducedMotion } from "@/lib/hooks";
 import { WINDOW } from "@/lib/moments";
 import { useVideoClock } from "@/lib/playback";
@@ -36,6 +37,12 @@ function Hero({ clip }: { clip: Clip }) {
   }, []);
   const clock = useVideoClock(video, { loop: true });
   const reduced = useReducedMotion();
+  const lite = useLiteMode();
+  // The clip plays by itself only on capable desktops; phones and light devices see the poster and a
+  // Play button (a looping video re-rendering the timeline 60 times a second is too much for them).
+  useEffect(() => {
+    if (lite === false && !reduced) void video.current?.play();
+  }, [lite, reduced]);
   const [canvasOn, setCanvasOn] = useState(false);
   const { markers, shades } = useMemo(() => marks(result, clip), [clip]);
   const cut = result.video.seconds_to_first_cut ?? 0;
@@ -73,7 +80,6 @@ function Hero({ clip }: { clip: Clip }) {
             muted
             loop
             playsInline
-            autoPlay={!reduced}
             preload="auto"
             onPlay={() => clock.setPlaying(true)}
             onPause={() => clock.setPlaying(false)}

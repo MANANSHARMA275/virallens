@@ -29,11 +29,13 @@ export const STATUS_TEXT: Record<JobStatus | "uploading", string> = {
 /** A file picker as a plain text button (the hidden input does the work). */
 export function FilePick({
   id,
+  label,
   file,
   onFile,
   disabled,
 }: {
   id: string;
+  label: string; // the hidden input's name for screen readers (the visible button opens it)
   file: File | null;
   onFile: (f: File) => void;
   disabled?: boolean;
@@ -44,6 +46,7 @@ export function FilePick({
       <input
         ref={input}
         id={id}
+        aria-label={label}
         type="file"
         accept="video/mp4,video/quicktime,.mp4,.mov"
         className="sr-only"
@@ -162,7 +165,7 @@ export default function AnalyzeTool() {
           <p className="mb-1 text-sm text-muted" id="video-label">
             Video
           </p>
-          <FilePick id="analyze-file" file={file} onFile={choose} disabled={busy} />
+          <FilePick id="analyze-file" label="Video file" file={file} onFile={choose} disabled={busy} />
         </div>
 
         <label className="block">

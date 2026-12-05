@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { memo, useRef } from "react";
 
 import { timecode, type Strip, type Waveform } from "@/lib/media";
 import { WINDOW, type Marker, type Moment, type Shade } from "@/lib/moments";
@@ -33,6 +33,104 @@ export interface TimelineProps {
 
 const pct = (t: number) => `${(Math.max(0, Math.min(WINDOW, t)) / WINDOW) * 100}%`;
 const SLOTS = 10;
+
+const Ruler = memo(function Ruler() {
+  return (
+    <div className="relative h-6 border-b border-line">
+      {Array.from({ length: WINDOW * 2 + 1 }, (_, i) => i / 2).map((t) => (
+        <span key={t} className="absolute bottom-0 h-full" style={{ left: pct(t) }}>
+          <span className={`absolute bottom-0 w-px bg-line ${t % 1 === 0 ? "h-2.5" : "h-1.5"}`} />
+          {t % 1 === 0 && (
+            <span
+              className={`num absolute top-0 text-[12px] leading-none text-muted ${
+                t === 0 ? "" : t === WINDOW ? "-translate-x-full" : "-translate-x-1/2"
+              }`}
+            >
+              {timecode(t).slice(0, 5)}
+            </span>
+          )}
+        </span>
+      ))}
+    </div>
+  );
+});
+
+const Filmstrip = memo(function Filmstrip({
+  strip,
+  stripH,
+  busy,
+  empty,
+}: {
+  strip: Strip | null;
+  stripH: number;
+  busy: boolean;
+  empty?: React.ReactNode;
+}) {
+  return (
+    <div className="relative flex overflow-hidden bg-panel" style={{ height: stripH }}>
+      {strip
+        ? strip.frames.map((f, i) => (
+            // eslint-disable-next-line @next/next/no-img-element -- data URLs made in the browser
+            <img
+              key={i}
+              src={f}
+              alt=""
+              draggable={false}
+              className="h-full shrink-0 border-r border-bg object-cover"
+              style={{ width: `${(strip.window / WINDOW / strip.frames.length) * 100}%` }}
+            />
+          ))
+        : Array.from({ length: SLOTS }, (_, i) => (
+            <span key={i} className={`h-full flex-1 border-r border-bg ${busy ? "animate-pulse" : ""}`} />
+          ))}
+      {strip && strip.window < WINDOW && (
+        <span className="flex flex-1 items-center justify-center text-sm text-muted">
+          The video ends at <span className="num ml-1">{timecode(strip.duration)}</span>
+        </span>
+      )}
+      {!strip && empty && <div className="absolute inset-0 flex items-center justify-center p-4 text-center">{empty}</div>}
+    </div>
+  );
+});
+
+const WaveRow = memo(function WaveRow({
+  wave,
+  waveH,
+  hasStrip,
+  busy,
+}: {
+  wave: Waveform | null;
+  waveH: number;
+  hasStrip: boolean;
+  busy: boolean;
+}) {
+  return (
+    <div className="relative border-t border-line" style={{ height: waveH }}>
+      {wave ? (
+        <svg
+          viewBox={`0 0 ${wave.peaks.length} 100`}
+          preserveAspectRatio="none"
+          className="absolute inset-0 h-full w-full"
+          aria-hidden="true"
+        >
+          <path
+            d={wave.peaks.map((p, i) => `M${i + 0.5} ${50 - Math.max(1, p * 48)}V${50 + Math.max(1, p * 48)}`).join("")}
+            stroke="var(--muted)"
+            strokeWidth="0.6"
+            vectorEffect="non-scaling-stroke"
+            fill="none"
+          />
+        </svg>
+      ) : (
+        <span className="absolute inset-x-0 top-1/2 h-px bg-line" />
+      )}
+      {hasStrip && !wave && !busy && (
+        <span className="absolute inset-0 flex items-center pl-2 text-sm text-muted">No sound</span>
+      )}
+    </div>
+  );
+});
+
 
 export default function Timeline({
   label,
@@ -121,73 +219,12 @@ export default function Timeline({
               }
             : { role: "img", "aria-label": label })}
         >
-          {/* ruler */}
-          <div className="relative h-6 border-b border-line">
-            {Array.from({ length: WINDOW * 2 + 1 }, (_, i) => i / 2).map((t) => (
-              <span key={t} className="absolute bottom-0 h-full" style={{ left: pct(t) }}>
-                <span className={`absolute bottom-0 w-px bg-line ${t % 1 === 0 ? "h-2.5" : "h-1.5"}`} />
-                {t % 1 === 0 && (
-                  <span
-                    className={`num absolute top-0 text-[12px] leading-none text-muted ${
-                      t === 0 ? "" : t === WINDOW ? "-translate-x-full" : "-translate-x-1/2"
-                    }`}
-                  >
-                    {timecode(t).slice(0, 5)}
-                  </span>
-                )}
-              </span>
-            ))}
-          </div>
-
-          {/* filmstrip */}
-          <div className="relative flex overflow-hidden bg-panel" style={{ height: stripH }}>
-            {strip
-              ? strip.frames.map((f, i) => (
-                  // eslint-disable-next-line @next/next/no-img-element -- data URLs made in the browser
-                  <img
-                    key={i}
-                    src={f}
-                    alt=""
-                    draggable={false}
-                    className="h-full shrink-0 border-r border-bg object-cover"
-                    style={{ width: `${(strip.window / WINDOW / strip.frames.length) * 100}%` }}
-                  />
-                ))
-              : Array.from({ length: SLOTS }, (_, i) => (
-                  <span key={i} className={`h-full flex-1 border-r border-bg ${busy ? "animate-pulse" : ""}`} />
-                ))}
-            {strip && strip.window < WINDOW && (
-              <span className="flex flex-1 items-center justify-center text-sm text-muted">
-                The video ends at <span className="num ml-1">{timecode(strip.duration)}</span>
-              </span>
-            )}
-            {!strip && empty && <div className="absolute inset-0 flex items-center justify-center p-4 text-center">{empty}</div>}
-          </div>
-
-          {/* waveform */}
-          <div className="relative border-t border-line" style={{ height: waveH }}>
-            {wave ? (
-              <svg
-                viewBox={`0 0 ${wave.peaks.length} 100`}
-                preserveAspectRatio="none"
-                className="absolute inset-0 h-full w-full"
-                aria-hidden="true"
-              >
-                <path
-                  d={wave.peaks.map((p, i) => `M${i + 0.5} ${50 - Math.max(1, p * 48)}V${50 + Math.max(1, p * 48)}`).join("")}
-                  stroke="var(--muted)"
-                  strokeWidth="0.6"
-                  vectorEffect="non-scaling-stroke"
-                  fill="none"
-                />
-              </svg>
-            ) : (
-              <span className="absolute inset-x-0 top-1/2 h-px bg-line" />
-            )}
-            {strip && !wave && !busy && (
-              <span className="absolute inset-0 flex items-center pl-2 text-sm text-muted">No sound</span>
-            )}
-          </div>
+          {/* The parts that don't change while the playhead moves are memoised (memo): during playback the
+              time changes 60 times a second, and redrawing 10 frames and a 250-line waveform each time was
+              the main cost on phones. */}
+          <Ruler />
+          <Filmstrip strip={strip} stripH={stripH} busy={busy} empty={empty} />
+          <WaveRow wave={wave} waveH={waveH} hasStrip={strip != null} busy={busy} />
 
           {/* shaded stretches (silence): over the waveform only, since silence is about the sound */}
           {shownShades.map((s) => (

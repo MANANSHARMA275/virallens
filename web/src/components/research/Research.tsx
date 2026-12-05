@@ -280,7 +280,7 @@ export default function Research() {
             was dropped too.
           </p>
           <p className="mt-5">
-            One honest wrinkle: the test set was looked at twice. First for the model with speech (
+            One thing to know: the test set was looked at twice. First for the model with speech (
             <span className="num">{f3(looks.F)}</span>), then, after speech proved impossible to reproduce on the server,
             for the model the app uses (<span className="num">{f3(looks.E)}</span>). The switch was decided on
             validation numbers and on the server problem, not on the test score, and both results are reported.
@@ -323,7 +323,7 @@ export default function Research() {
           >
             One of the top five reasons in an early model was which website hosted the download link. It predicted the
             score in the dataset, but it says nothing about the video, and an upload has no link at all. I removed it and
-            retrained the text model, which scored slightly lower on validation and became honest.
+            retrained the text model. It scored slightly lower on validation, and now it only uses what an upload has.
           </Story>
 
           <Story
