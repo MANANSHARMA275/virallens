@@ -18,9 +18,16 @@
 - C6-C7: SHAP summary, quantile prediction ranges, `results/main_table.md`.
 - D1-D3: video and audio features (`video.py`, `audio.py`, `handcrafted.py`): 4,500 videos, 21 features, 0 errors, 1.9 h.
 
+- D4: CLIP + Whisper embeddings (`embeddings.py`): 4,500 / 4,500 videos, 0 Whisper errors; 80.2% have speech.
+- Website milestone (a): builds without Phase E on placeholder numbers (every number tagged "placeholder"),
+  runs against a mock API (`serving/mock_api.py`); screenshots at 1440 / 390 px; a Vercel production build
+  refuses placeholder numbers.
+- Near-duplicate check (`models/dedup.py`): 7 pairs, 1 cross-split (val-test); 1 test video left out of
+  evaluation everywhere via `load_splits()`.
+
 ## In progress / next
-- D4: CLIP + Whisper embeddings (`embeddings.py`) running on all 4,500 videos (about 5 h, resumable).
-- Then: near-duplicate check, FAISS similar-video search, Phase E (ablation, fusion, final comparison).
+- Link-domain fix: retrain the text-only LightGBM without `is_bolt_domain`, compare old vs new.
+- Then: FAISS index, Phase E (same video val/test sets for every model), real website numbers (milestone b).
 
 ## Key numbers
 - train 106,192 / val_data 6,000 rows; no duplicate Ids; no Ids shared between files.
@@ -30,6 +37,12 @@
   shares within 1 point.
 - Video metadata: 4,500 readable, 99.8% vertical, 5.0-73.8 s (median 9.6), all have audio, median 1 MB.
 - Splits (hash of Id, stratified): 74,332 / 15,930 / 15,930; video subset 3,136 / 683 / 681.
+  After the near-duplicate drop: 74,332 / 15,930 / 15,929; video subset 3,136 / 683 / 680.
+- Near-duplicates (CLIP > 0.97): 7 pairs = 6 train-train, 0 train-val, 0 train-test, 1 val-test (limit ~7 per split).
+- Whisper: all 4,500 videos have an audio track and a Whisper run; 891 (19.8%) have no confident speech
+  (empty transcript -> all-zero speech vector, has_speech = 0). Within each ECR decile, mean ECR with and
+  without speech differs by at most 0.009; overall 0.509 vs 0.449 because no-speech videos are more common
+  in low deciles (98 in decile 1 vs 47 in decile 10).
 - Spark: 106,192 rows, 0 duplicates, 10 partitions, 21 jobs / 40 stages, 11-59 s.
 - Baselines (test SROCC, 95% CI): always 0.5 n/a (MAE 0.252); mean by has_title 0.180 [0.165, 0.195];
   mean by hashtag bucket 0.170 [0.154, 0.184].
@@ -52,3 +65,5 @@
 - Handcrafted extraction took 1.9 h, not the estimated 30-45 min (about 6 s per video per worker; not profiled) -> it saved progress, so no harm.
 - transformers 5 changed CLIP's `get_image_features` to return an object -> use its `pooler_output`.
 - CLIP frame grabbing ran at 0.3 videos/s (8 ffmpeg calls in a row per video) -> 4 threads, 0.6 videos/s.
+- Near-duplicates just below the threshold (CLIP 0.95-0.97) are different videos by the same creator, not reposts.
+  The dataset has no creator Id, so a creator can appear in train and test -> listed as a limitation.

@@ -10,6 +10,9 @@ Rules:
 - Seed 42 (mixed into a hash of each Id), so the split is the same every time.
 - ONE file for everything: the 4,500-video subset doesn't get its own split; it looks up
   each video's split here. A video is never "train" for one model and "test" for another.
+- Near-duplicates: `python -m virallens.models.dedup` lists val/test videos that are near-copies of a
+  video in another split (data/near_dup_drops.csv). load_splits() leaves them out, so every model is
+  trained and scored on the same filtered sets.
 """
 
 from __future__ import annotations
@@ -23,6 +26,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[3]
 TRAIN = ROOT / "data" / "parquet" / "train.parquet"
 SPLITS = ROOT / "data" / "splits.parquet"
+NEAR_DUP_DROPS = ROOT / "data" / "near_dup_drops.csv"  # written by virallens.models.dedup
 SEED = 42
 TRAIN_SHARE, VAL_SHARE = 0.70, 0.15  # test gets the remaining 0.15
 
@@ -51,9 +55,20 @@ def make_splits(df: pd.DataFrame, seed: int = SEED) -> pd.DataFrame:
     return out[["Id", "split"]].sort_values("Id").reset_index(drop=True)
 
 
-def load_splits() -> pd.DataFrame:
-    """Read the saved split (Id, split). Build it first with `python -m virallens.models.splits`."""
-    return pd.read_parquet(SPLITS)
+def load_splits(drop_near_duplicates: bool = True) -> pd.DataFrame:
+    """Read the saved split (Id, split), without the near-duplicate drops.
+
+    Build it first with `python -m virallens.models.splits`, then `python -m virallens.models.dedup`.
+    Every model reads its split through this function, which is what makes the filtered sets the same
+    everywhere. Missing drop file -> error, not a silent unfiltered split.
+    """
+    splits = pd.read_parquet(SPLITS)
+    if not drop_near_duplicates:  # only the dedup step itself needs the unfiltered split
+        return splits
+    if not NEAR_DUP_DROPS.exists():
+        raise FileNotFoundError(f"{NEAR_DUP_DROPS} is missing: run `python -m virallens.models.dedup` first")
+    drops = pd.read_csv(NEAR_DUP_DROPS, dtype={"Id": str})["Id"]
+    return splits[~splits["Id"].isin(drops)].reset_index(drop=True)
 
 
 def main() -> None:
