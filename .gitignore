@@ -25,3 +25,7 @@ mlruns/
 
 # Logs from long background jobs
 /logs/
+
+# Generated hero clip (self-made, but video files stay out of git until decided):
+# regenerate with `uv run python web/scripts/make_hero_clip.py`
+/web/public/media/*.mp4

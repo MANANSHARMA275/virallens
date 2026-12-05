@@ -1,39 +1,24 @@
 [project]
 name = "virallens"
 version = "0.1.0"
-description = "Add your description here"
+description = "Predict the hook score (ECR) of short videos: data pipeline, models, API and website."
 readme = "README.md"
 authors = [
     { name = "Manan", email = "sharmamanan275@gmail.com" }
 ]
 requires-python = ">=3.12"
+# Core: what the app (API + worker) needs. This is all the Docker image installs.
 dependencies = [
-    "dbt-duckdb>=1.11.1",
     "faiss-cpu>=1.16.0",
-    "huggingface-hub>=2.5.0",
     "librosa>=1.0.1",
     "lightgbm>=4.7.0",
-    "matplotlib>=3.11.2",
-    "mlflow>=3.18.0",
-    "mlx-whisper>=0.4.3",
     "pandas>=3.1.2",
     "pyarrow>=26.0.1",
-    "pyspark>=4.3.0",
-    "requests>=2.34.2",
     "scenedetect[opencv-headless]>=0.7.3",
     "scikit-learn>=1.9.1",
     "scipy>=1.18.1",
     "sentence-transformers>=6.3.0",
-    "streamlit>=1.68.0",
-    "tabulate>=0.10.0",
 ]
-
-[project.scripts]
-virallens = "virallens:main"
-
-[build-system]
-requires = ["uv_build>=0.13.10,<0.14.0"]
-build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
@@ -41,3 +26,45 @@ dev = [
     "nbconvert>=7.17.2",
     "pytest>=9.2.0",
 ]
+# Research and data tools: the pipeline, warehouse, experiments and notebooks. Installed locally
+# by default (see [tool.uv] below), never in the app's Docker image.
+research = [
+    "dbt-duckdb>=1.11.1",
+    "huggingface-hub>=2.5.0",
+    "matplotlib>=3.11.2",
+    "mlflow>=3.18.0",
+    "mlx-whisper>=0.4.3; sys_platform == 'darwin'",
+    "pyspark>=4.3.0",
+    "requests>=2.34.2",
+    "streamlit>=1.68.0",
+    "tabulate>=0.10.0",
+]
+
+[tool.uv]
+default-groups = ["dev", "research"]
+
+# PyTorch: on Linux (Docker, CI, EC2) use the CPU-only build. The default Linux wheels bundle about
+# 2 GB of NVIDIA CUDA libraries that a CPU server never uses. macOS wheels are already CPU/MPS-only.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: needs the real data and trained models (CI skips these: -m 'not slow')"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["notebooks", "web"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

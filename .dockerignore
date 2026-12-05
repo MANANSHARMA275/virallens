@@ -1,0 +1,24 @@
+# Keep the build context small and free of data and secrets.
+.git
+.venv
+.venv-airflow
+.airflow
+data
+models
+mlruns
+logs
+notebooks
+results
+docs
+dags
+spark_jobs
+sql
+warehouse
+web
+ui
+tests
+**/__pycache__
+**/*.pyc
+.env
+.env.*
+!.env.example

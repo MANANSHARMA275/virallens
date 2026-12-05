@@ -3,7 +3,7 @@
 Run (after ablation.py has written data/features/subset_matrix.parquet and the embeddings exist):
     uv run python -m virallens.models.fusion
 
-    text  (7 simple + 384 MiniLM) ─┐
+    text  (6 simple + 384 MiniLM) ─┐
     handcrafted video+audio (19)  ─┤
     CLIP all + hook (1024)        ─┼─> each: Linear -> GELU -> Dropout (to 32 numbers)
     speech MiniLM (384) + flag    ─┘        joined (4 x 32) -> Linear -> GELU -> Linear -> sigmoid -> ECR
@@ -11,7 +11,8 @@ Run (after ablation.py has written data/features/subset_matrix.parquet and the e
 Why this shape: each input type has very different size and scale; giving each its own small block
 lets the model squeeze each into the same 32 numbers before mixing them.
 With ~3,000 training videos the model must stay small, so: dropout, weight decay, early stopping.
-Writes results/fusion.json, results/fusion_curves.png, models/fusion.pt.
+Writes results/fusion.json, results/fusion_curves.png, models/fusion.pt and
+results/fusion_preds.parquet (val/test predictions by Id, for the final comparison).
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ import pandas as pd  # noqa: E402
 import torch  # noqa: E402
 from torch import nn  # noqa: E402
 
-from virallens.features.tabular import FEATURES as TABULAR  # noqa: E402
+from virallens.features.tabular import SERVING_FEATURES as TABULAR  # noqa: E402
 from virallens.models.ablation import HANDCRAFTED, load_subset  # noqa: E402
 from virallens.models.evaluate import evaluate, evaluate_with_ci, fmt  # noqa: E402
 from virallens.models.tracking import log_experiment  # noqa: E402
@@ -128,8 +129,13 @@ def main() -> None:
     model.load_state_dict(best_state)
     best_epoch = max(history, key=lambda h: h["val_srocc"])["epoch"]
 
-    val = evaluate(parts["val"]["ECR"], predict(model, X["val"]))
-    test = evaluate_with_ci(parts["test"]["ECR"], predict(model, X["test"]))
+    val_pred, test_pred = predict(model, X["val"]), predict(model, X["test"])
+    val = evaluate(parts["val"]["ECR"], val_pred)
+    test = evaluate_with_ci(parts["test"]["ECR"], test_pred)
+    # Saved by Id so final.py can average fusion with LightGBM video by video.
+    pd.concat([parts["val"][["Id", "split"]].assign(pred=val_pred),
+               parts["test"][["Id", "split"]].assign(pred=test_pred)]).to_parquet(RESULTS / "fusion_preds.parquet",
+                                                                                 index=False)
     print(f"fusion: best epoch {best_epoch}/{len(history)} ({time.time() - start:.0f}s on {dev}) | "
           f"val SROCC {val['srocc']:.3f} | test SROCC {fmt(test)} | PLCC {fmt(test, 'plcc')} | MAE {test['mae']:.3f}")
 

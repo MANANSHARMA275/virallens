@@ -31,6 +31,11 @@ FEATURES = [
     "is_bolt_domain",
 ]
 
+# The features a NEW uploaded video can have. is_bolt_domain describes the Snapchat download link
+# (which CDN served it), and an upload has no link, so the app could never compute it: every model
+# the app uses is trained without it (no training-serving skew).
+SERVING_FEATURES = [f for f in FEATURES if f != "is_bolt_domain"]
+
 
 def build(df: pd.DataFrame) -> pd.DataFrame:
     out = pd.DataFrame({"Id": df["Id"]})
@@ -41,7 +46,9 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     out["title_word_count"] = df["Title"].str.split().str.len().fillna(0).astype("int32")
     out["hashtag_count"] = df["hashtag_count"].astype("int32")
     # Only two domains exist; one 0/1 column says which. EDA showed bolt-gcdn videos score lower.
-    out["is_bolt_domain"] = (df["link_domain"] == "bolt-gcdn.sc-cdn.net").astype("int8")
+    # A missing domain (an uploaded video has no link) counts as "not bolt". Every training row has a link,
+    # so this changes nothing there.
+    out["is_bolt_domain"] = (df["link_domain"] == "bolt-gcdn.sc-cdn.net").fillna(False).astype("int8")
     return out
 
 

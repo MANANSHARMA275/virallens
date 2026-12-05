@@ -55,19 +55,31 @@ def device() -> str:
     return "mps" if torch.backends.mps.is_available() else "cpu"
 
 
-def embed(texts: list[str], batch_size: int = BATCH) -> np.ndarray:
-    """Sentence embeddings, one 384-number row per text. Empty texts get all zeros."""
+def load_model(dev: str | None = None):
     from sentence_transformers import SentenceTransformer
 
-    model = SentenceTransformer(MODEL_NAME, device=device())
+    return SentenceTransformer(MODEL_NAME, device=dev or device())
+
+
+def embed(texts: list[str], batch_size: int = BATCH, model=None) -> np.ndarray:
+    """Sentence embeddings, one 384-number row per text. Empty texts get all zeros.
+
+    model: pass an already-loaded model (the serving app keeps one in memory); by default a model
+    is loaded for this call and freed afterwards (batch jobs on the 8 GB Mac).
+    """
+    owns_model = model is None
+    if owns_model:
+        model = load_model()
     out = np.zeros((len(texts), model.get_embedding_dimension()), dtype=np.float32)
     idx = [i for i, t in enumerate(texts) if t]
     # normalize_embeddings=True: every vector has length 1, so dot product = cosine similarity.
-    vecs = model.encode([texts[i] for i in idx], batch_size=batch_size, normalize_embeddings=True,
-                        show_progress_bar=False, convert_to_numpy=True)
-    out[idx] = vecs.astype(np.float32)
-    del model
-    gc.collect()  # 8 GB Mac: free the model before the next step
+    if idx:  # all-empty input: nothing to encode, everything stays zero
+        vecs = model.encode([texts[i] for i in idx], batch_size=batch_size, normalize_embeddings=True,
+                            show_progress_bar=False, convert_to_numpy=True)
+        out[idx] = vecs.astype(np.float32)
+    if owns_model:
+        del model
+        gc.collect()  # 8 GB Mac: free the model before the next step
     return out
 
 
