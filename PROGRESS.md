@@ -120,6 +120,13 @@
   first cut at 2.7 s (strong hooks by ~5.0 s). weak (9): visual content -29.6 -> open on your most striking
   image; title/description 42 vs 55; first cut at 19.7 s vs ~5.0 s -> cut sooner. Ollama rephrasing dropped
   every number (and flipped one meaning) -> new check: dropped numbers = rejected (problem 30).
+- P6 (6 Dec) deploy guide: EBS root volume >= 30 GB gp3 (why, item by item); new section 1b on the AWS Free
+  plan (up to $200 credits, 6 months; t4g.medium is NOT on the Free-tier-eligible list; the smallest eligible
+  type with room for ~1.65 GB is **c7i-flex.large, 2 vCPU, 4 GB, x86**; the account is suspended when the plan
+  ends, erased after 90 days without upgrading); budget alerts at $10 and $25; how to stop/start the instance;
+  section 10: the parity kit (`python -m virallens.parity_kit build`, 10 val videos, 15 MB) copied to the
+  server, the parity test run there, then the kit deleted on both machines (command tested here: 5 passed,
+  mean 0.0047); section 11: push with `git -c credential.helper= push origin main` and a token.
 
 ## In progress / next
 - Not done today (ran out of time after the STOP and the Whisper investigation): the real-stack run (API +
