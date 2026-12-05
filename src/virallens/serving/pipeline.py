@@ -72,10 +72,14 @@ def load_bundle(model_dir: str | None = None) -> Bundle:
     d = Path(model_dir) if model_dir else MODEL_DIR
     if not (d / "meta.json").exists():
         raise FileNotFoundError(f"no model bundle in {d}: run `uv run python -m virallens.models.final` first")
+    meta = json.loads((d / "meta.json").read_text())
+    if meta.get("uses_speech"):
+        # Fail loudly instead of silently feeding zeros: this app no longer computes speech features.
+        raise ValueError(f"the bundle in {d} needs speech (Whisper) features, which the app doesn't compute")
     with open(d / "pcas.pkl", "rb") as f:
         pcas = pickle.load(f)
     return Bundle(
-        meta=json.loads((d / "meta.json").read_text()),
+        meta=meta,
         point=lgb.Booster(model_file=str(d / "lgbm_point.txt")),
         q10=lgb.Booster(model_file=str(d / "lgbm_q10.txt")),
         q90=lgb.Booster(model_file=str(d / "lgbm_q90.txt")),
@@ -133,9 +137,7 @@ def text_table(title: str | None, description: str | None) -> pd.DataFrame:
     return clean(raw)
 
 
-def extract_features(
-    path: str | Path, title: str | None = None, description: str | None = None, uses_speech: bool = False
-) -> dict:
+def extract_features(path: str | Path, title: str | None = None, description: str | None = None) -> dict:
     """Every raw feature for one video, computed exactly as in training. Raises if the video can't be read."""
     path = Path(path)
     hand = {**video_features(path), **audio_features(path)}
@@ -151,13 +153,8 @@ def extract_features(
     tab = {k: v.item() for k, v in build_tabular(cleaned).iloc[0][SERVING_FEATURES].items()}
     text = combined_text(cleaned["Title"], cleaned["Description"]).tolist()
     txt = embed(text, model=minilm())[0]
-
-    asr, has_speech = np.zeros_like(txt), 0
-    if uses_speech:
-        # Same function as training: no sound or a Whisper error -> empty transcript -> zero embedding.
-        transcript = emb.speech_or_empty(path)["transcript"]  # never returned or stored: only its embedding
-        asr = embed([transcript], model=minilm())[0]
-        has_speech = int(len(transcript) > 0)
+    # No Whisper: the served model (E) doesn't use speech. Whisper transcripts couldn't be reproduced for
+    # uploads (random fallback) and mlx-whisper is macOS-only; see DECISIONS.md (5 Dec).
     return {
         "handcrafted": hand,
         "tabular": tab,
@@ -165,8 +162,6 @@ def extract_features(
         "txt": txt,
         "clip_all": clip_all[0],
         "clip_hook": clip_hook[0],
-        "asr": asr,
-        "has_speech": has_speech,
     }
 
 
@@ -186,12 +181,12 @@ def model_row(feats: dict, bundle: Bundle) -> pd.DataFrame:
     raw = {
         **{k: feats["handcrafted"].get(k, np.nan) for k in bundle.meta["handcrafted"]},
         "text_score": text_score(feats, bundle),
-        "has_speech": feats["has_speech"],
     }
-    for prefix, vec in (("clip_all_", feats["clip_all"]), ("asr_", feats["asr"])):
-        raw.update({f"{prefix}{i}": float(v) for i, v in enumerate(vec)})
+    raw.update({f"clip_all_{i}": float(v) for i, v in enumerate(feats["clip_all"])})
     df = pd.DataFrame([raw])
-    out = pd.concat([df] + apply_pcas(df, bundle.pcas), axis=1)
+    # Only the PCAs the model uses (the bundle also holds the speech PCA from the ablation; unused).
+    used = [n for n in bundle.pcas if any(c.startswith(f"{n}_pc") for c in bundle.meta["columns"])]
+    out = pd.concat([df] + apply_pcas(df, bundle.pcas, used), axis=1)
     return out[bundle.meta["columns"]].astype(float)
 
 
@@ -201,7 +196,6 @@ def model_row(feats: dict, bundle: Bundle) -> pd.DataFrame:
 # feature -> (label, how to show its value). PCA parts of one embedding are summed into one reason.
 GROUPS = {
     "clip_pc": "Visual content (what the video looks like)",
-    "speech_pc": "Speech (what is said, and whether anyone speaks)",
 }
 LABELS = {
     "has_title": ("Having a title", lambda v: "yes" if v else "no"),
@@ -228,16 +222,12 @@ LABELS = {
     "silence_share": ("Share of silence", lambda v: f"{v:.0%}"),
     "silence_share_first3s": ("Silence in the first 3 seconds", lambda v: f"{v:.0%}"),
     "tempo_bpm": ("Music tempo", lambda v: f"{v:.0f} BPM"),
-    "has_speech": ("Someone speaks", lambda v: "yes" if v else "no"),
     "text_score": ("Your title and description", lambda v: f"{v * 100:.0f}/100 on their own"),
 }
 
 
 def reason_key(feature: str) -> str:
-    """Which reason a model column counts towards: PCA parts of one embedding are one reason, and
-    "someone speaks" belongs with the speech content."""
-    if feature == "has_speech":
-        return "speech_pc"
+    """Which reason a model column counts towards: PCA parts of one embedding are one reason."""
     return next((g for g in GROUPS if feature.startswith(g)), feature)
 
 
@@ -324,7 +314,7 @@ def analyze_video(path: str | Path, title: str | None = None, description: str |
     with tempfile.TemporaryDirectory() as tmp:
         # Training-format copy first (480 px wide, <=60 fps, H.264/AAC); deleted with the temp folder.
         video = normalize(path, tmp)
-        feats = extract_features(video, title, description, uses_speech=bundle.meta["uses_speech"])
+        feats = extract_features(video, title, description)
     row = model_row(feats, bundle)
     point, lo, hi = predict(row, bundle)
     contrib = contributions(row, bundle)

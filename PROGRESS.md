@@ -32,6 +32,11 @@
   683 val videos; chosen F (LightGBM, all inputs); test scored once; bundle in models/serving; website
   numbers real (`"placeholder": false`).
 - Served model changed F -> **E** after the parity test (Whisper can't be reproduced; see DECISIONS).
+- R1 (evening): leftover ffmpeg from the robustness diagnosis killed (100% CPU for 24 min; it ignored SIGTERM,
+  so `timeout` couldn't stop it). Swap 6.8 GB -> 7.0 GB used (macOS frees swap lazily).
+- R2: serving matches model E: no Whisper in the upload pipeline (worker loads bundle + CLIP + MiniLM only);
+  the app refuses a bundle that needs speech; reasons and tips can't mention speech (test); website Results
+  explains why Whisper was tried and dropped.
 - T6 parity test (10 val videos): handcrafted, text, CLIP (cosine >= 0.999) and text score match; predictions
   mean difference 0.0047, max 0.022. README and docs/learn/STUDY_GUIDE.md written.
 

@@ -166,6 +166,9 @@ export default function Results() {
   }, [reduced]);
 
   const C = F.context;
+  const row = (g: string) => site.ablation.find((r) => r.group === g)!;
+  const withSpeech = row("F"); // + Whisper (tried, not served)
+  const visual = row("E"); // served model's inputs
   return (
     <section ref={ref} id="results" className="relative border-t border-line py-28 md:py-40" aria-labelledby="results-title">
       <SectionIntro index="06" label="Results" id="results-title" title={<>Honest numbers</>}>
@@ -208,6 +211,14 @@ export default function Results() {
             <Ph /> test videos, text alone scores <span className="num">{C.text_only.value}</span>
             <Ph /> and the hand-made video features alone <span className="num">{C.handcrafted_only.value}</span>
             <Ph />.
+          </p>
+          {/* Honesty note: speech was tried and dropped (DECISIONS.md, 5 Dec). Numbers come from the F and E rows. */}
+          <p className="mt-6 text-lg leading-snug text-paper/80">
+            We tried speech features too (Whisper transcripts): they added only{" "}
+            <span className="num">{(withSpeech.value - visual.value).toFixed(3)}</span>
+            <Ph /> on validation, and Whisper didn&apos;t give the same transcript twice for many videos, so a new
+            upload couldn&apos;t be scored like the training videos. We dropped them: the app looks at frames,
+            sound levels and text, not at what is said.
           </p>
         </div>
         <figure className="abl-wrap md:col-span-8">

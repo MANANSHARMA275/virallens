@@ -26,10 +26,13 @@ def fit_pcas(df: pd.DataFrame) -> dict[str, PCA]:
     return pcas
 
 
-def apply_pcas(df: pd.DataFrame, pcas: dict[str, PCA]) -> list[pd.DataFrame]:
-    """The fitted PCAs applied to any rows: training rows, or a single uploaded video in the app."""
+def apply_pcas(df: pd.DataFrame, pcas: dict[str, PCA], names: list[str] | None = None) -> list[pd.DataFrame]:
+    """The fitted PCAs applied to any rows: training rows, or a single uploaded video in the app.
+    names: only these blocks (the app has no speech columns); default all."""
     blocks = []
     for name, (prefix, n) in PCA_SPECS.items():
+        if names is not None and name not in names:
+            continue
         cols = [c for c in df.columns if c.startswith(prefix)]
         z = pcas[name].transform(df[cols].to_numpy(np.float32))
         blocks.append(pd.DataFrame(z, columns=[f"{name}_pc{i}" for i in range(n)], index=df.index))

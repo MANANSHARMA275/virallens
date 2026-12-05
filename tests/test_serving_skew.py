@@ -61,9 +61,7 @@ def cases():
         t, d = text.loc[vid, "Title"], text.loc[vid, "Description"]
         with tempfile.TemporaryDirectory() as tmp:
             video = normalize(ROOT / "data/videos" / f"{vid}.mp4", tmp)  # exactly what analyze_video does
-            feats = pipeline.extract_features(
-                video, None if pd.isna(t) else str(t), None if pd.isna(d) else str(d), bundle.meta["uses_speech"]
-            )
+            feats = pipeline.extract_features(video, None if pd.isna(t) else str(t), None if pd.isna(d) else str(d))
         row = pipeline.model_row(feats, bundle)
         point, _, _ = pipeline.predict(row, bundle)
         out.append({"id": vid, "feats": feats, "row": row, "point": point})
