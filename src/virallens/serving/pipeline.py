@@ -169,7 +169,7 @@ def text_score(feats: dict, bundle: Bundle) -> float:
     """The text model's prediction for this title + description: built with the same features_matrix()
     as training rows (tabular + TF-IDF + MiniLM), from the same fitted TF-IDF."""
     from virallens.features.tabular import FEATURES
-    from virallens.models.text_model import features_matrix
+    from virallens.features.text import features_matrix  # NOT models.*: training code isn't on the server
 
     tab = np.array([[feats["tabular"][k] for k in FEATURES]], dtype=np.float32)
     X = features_matrix(tab, [feats["text"]], feats["txt"].reshape(1, -1), bundle.tfidf)

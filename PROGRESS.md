@@ -54,6 +54,20 @@
   worker start; CORS allow-list from WEB_ORIGINS; worker concurrency 1; the API never imports the models
   (test); /health. LLM tips with field names or JSON brackets now fall back to the rule-based tips (test).
   60 fast tests pass. Tips from llama3.2:3b are correct but generic (a small local model).
+- R6 Docker (colima, 4 GB VM): images build from uv.lock (`--frozen`); backend 5.81 GB (Python env 2.0 GB,
+  torch 688 MB CPU-only), web 291 MB. Full stack up, all 5 containers healthy. First run in Docker found a
+  real bug: the upload pipeline imported training code (MLflow isn't in the server image) -> every analysis
+  failed; `features_matrix` moved to `features/text.py` + a test that blocks MLflow. After the fix, Docker
+  scores equal the Mac's: strong 79, weak 9, no speech 45; compare 79 vs 75 "too close to call".
+  11-20 s per analysis once warm (69 s for the first: Ollama cold start). Ollama on the host IS reachable
+  from colima; its first answer invented numbers -> rule-based tips used (the safety net worked).
+  docker stats: worker 1.32-1.40 GB, api 158 MB, web 46 MB, postgres 32 MB, redis 6 MB (about 1.65 GB).
+- R6 parity INSIDE Docker (Linux): text, CLIP (cosine >= 0.999) and text score pass; hand-made features and
+  predictions FAIL: brightness_first3s off by 0.008, predictions mean 0.0073 (limit 0.005), max 0.023.
+  Cause: Debian's ffmpeg 7.1 vs the Mac's ffmpeg 9.1 (which made the training features); ffmpeg's scaler
+  changed after 7.x; every Python library is the same version. Planned fix (not applied): install ffmpeg 9.1
+  in the image from BtbN's static builds; the download of that prebuilt binary was refused by the
+  permission check, so it waits for Manan's decision (see the final report).
 - T6 parity test (10 val videos): handcrafted, text, CLIP (cosine >= 0.999) and text score match; predictions
   mean difference 0.0047, max 0.022. README and docs/learn/STUDY_GUIDE.md written.
 

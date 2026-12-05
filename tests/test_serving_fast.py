@@ -89,3 +89,25 @@ def test_silent_video_gets_the_training_fill_values(silent_upload):
 
 def test_silent_video_gets_a_warning():
     assert pipeline.warnings_for({"has_audio": 0}) and not pipeline.warnings_for({"has_audio": 1})
+
+
+def test_serving_path_runs_without_training_packages():
+    """The server image has no MLflow (research tools aren't installed). Seen 5 Dec: text_score imported
+    the training module -> every analysis in Docker failed. Block mlflow and run the real function."""
+    from conftest import run_isolated
+
+    run_isolated("""
+        import sys
+        sys.modules["mlflow"] = None  # importing it now raises ImportError, like on the server
+        import numpy as np, pandas as pd
+        from types import SimpleNamespace
+        from virallens.features.tabular import FEATURES
+        from virallens.features.text import fit_tfidf
+        from virallens.serving import pipeline
+
+        tfidf = fit_tfidf(pd.Series(["beach day", "day trip", "beach trip"]), min_df=1)
+        bundle = SimpleNamespace(tfidf=tfidf, text_model=SimpleNamespace(predict=lambda X: np.array([0.4])))
+        feats = {"tabular": {k: 0 for k in FEATURES}, "text": "beach day", "txt": np.zeros(384, np.float32)}
+        assert abs(pipeline.text_score(feats, bundle) - 0.4) < 1e-9
+        assert not [m for m in sys.modules if m.startswith("virallens.models.")], "training code imported"
+    """)
