@@ -189,13 +189,13 @@ export default function Timeline({
             )}
           </div>
 
-          {/* shaded stretches (silence) over the strip and the waveform */}
+          {/* shaded stretches (silence): over the waveform only, since silence is about the sound */}
           {shownShades.map((s) => (
             <span
               key={s.id}
               title={s.label}
-              className="pointer-events-none absolute bottom-0 bg-fg/15 transition-opacity duration-300"
-              style={{ left: pct(s.from), width: `calc(${pct(s.to)} - ${pct(s.from)})`, top: 24 }}
+              className="pointer-events-none absolute bottom-0 bg-fg/20 transition-opacity duration-300"
+              style={{ left: pct(s.from), width: `calc(${pct(s.to)} - ${pct(s.from)})`, top: 24 + stripH }}
             />
           ))}
 

@@ -1,0 +1,130 @@
+{
+ "_about": "A real analysis by the ViralLens API of a MADE-UP clip (web/public/media/countdown.mp4, drawn by web/scripts/make_hero_clip.py). Never a dataset video. Regenerate: run the script, then POST the clip to /analyze with this title and description and save the job's result here.",
+ "clip": "/media/countdown.mp4",
+ "title": "A 3, 2, 1 countdown",
+ "description": "Test clip made for the ViralLens example report",
+ "result": {
+  "hook_percentile": 55,
+  "headline": "Your hook is better than about 55% of short videos in our dataset.",
+  "range": {
+   "low": 17,
+   "high": 87,
+   "level": 80
+  },
+  "reasons": [
+   {
+    "feature": "text_score",
+    "label": "Your title and description",
+    "value": "60/100 on their own",
+    "effect_points": 8.2,
+    "direction": "up",
+    "text": "Your title and description (60/100 on their own) raises the predicted hook by about 8.2 points."
+   },
+   {
+    "feature": "clip_pc",
+    "label": "Visual content (what the video looks like)",
+    "value": null,
+    "effect_points": -2.5,
+    "direction": "down",
+    "text": "Visual content (what the video looks like) lowers the predicted hook by about 2.5 points."
+   },
+   {
+    "feature": "contrast_first3s",
+    "label": "Contrast in the first 3 seconds",
+    "value": "0.17",
+    "effect_points": -2.0,
+    "direction": "down",
+    "text": "Contrast in the first 3 seconds (0.17) lowers the predicted hook by about 2.0 points."
+   },
+   {
+    "feature": "seconds_to_first_cut",
+    "label": "Time to the first cut",
+    "value": "1.0 s",
+    "effect_points": 1.4,
+    "direction": "up",
+    "text": "Time to the first cut (1.0 s) raises the predicted hook by about 1.4 points."
+   },
+   {
+    "feature": "motion_first3s",
+    "label": "Movement in the first 3 seconds",
+    "value": "0.019 (0 = still)",
+    "effect_points": 1.4,
+    "direction": "up",
+    "text": "Movement in the first 3 seconds (0.019 (0 = still)) raises the predicted hook by about 1.4 points."
+   }
+  ],
+  "similar": [
+   {
+    "similarity": 0.816,
+    "hook_score": 67,
+    "hook_decile": 7,
+    "duration_s": 49.9,
+    "cuts_first3s": 0,
+    "has_audio": 1
+   },
+   {
+    "similarity": 0.766,
+    "hook_score": 5,
+    "hook_decile": 1,
+    "duration_s": 10.8,
+    "cuts_first3s": 0,
+    "has_audio": 1
+   },
+   {
+    "similarity": 0.761,
+    "hook_score": 48,
+    "hook_decile": 5,
+    "duration_s": 28.1,
+    "cuts_first3s": 1,
+    "has_audio": 1
+   },
+   {
+    "similarity": 0.756,
+    "hook_score": 69,
+    "hook_decile": 7,
+    "duration_s": 5.3,
+    "cuts_first3s": 0,
+    "has_audio": 1
+   },
+   {
+    "similarity": 0.742,
+    "hook_score": 40,
+    "hook_decile": 5,
+    "duration_s": 13.3,
+    "cuts_first3s": 1,
+    "has_audio": 1
+   }
+  ],
+  "video": {
+   "duration_s": 6.0,
+   "has_audio": 1,
+   "cuts_first3s": 2,
+   "seconds_to_first_cut": 1.0,
+   "loudness_db_first3s": -23.0,
+   "silence_share_first3s": 0.77,
+   "is_vertical": 1,
+   "has_title": 1,
+   "has_description": 1
+  },
+  "model": {
+   "name": "LightGBM on video + audio, text score and visual content (CLIP)",
+   "test_srocc": 0.609,
+   "test_srocc_ci": [
+    0.55,
+    0.659
+   ],
+   "range_coverage": 0.822
+  },
+  "warnings": [],
+  "disclaimer": "Trained on Snapchat Spotlight short videos (SnapUGC). A research demo, not a guarantee. It does not give separate scores for Instagram, TikTok or YouTube.",
+  "seconds": 12.3,
+  "tips": {
+   "tips": [
+    "Visual content (what the video looks like) lowers your predicted hook by about 2.5 points: try opening on your most striking image.",
+    "Contrast in the first 3 seconds (0.17) lowers your predicted hook by about 2.0 points: try looking again at this part of the opening.",
+    "Good sign: your title and description score 60/100 on their own, and those of strong hooks tend to score about 55/100 on their own."
+   ],
+   "source": "template"
+  }
+ }
+}

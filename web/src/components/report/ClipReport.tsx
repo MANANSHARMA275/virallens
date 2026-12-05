@@ -6,7 +6,7 @@ import Timeline from "@/components/timeline/Timeline";
 import type { AnalyzeResult } from "@/lib/api";
 import { timecode } from "@/lib/media";
 import { firstCutMarker, silenceShades, WINDOW, type Marker, type Moment, type Shade } from "@/lib/moments";
-import { useSweep, useVideoClock } from "@/lib/playback";
+import { useSeenOnce, useSweep, useVideoClock } from "@/lib/playback";
 import type { Clip } from "@/lib/useClip";
 
 import { SimilarTable, SmallPrint, TipList } from "./Details";
@@ -75,7 +75,9 @@ export default function ClipReport({
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const clock = useVideoClock(video);
-  const reveal = useSweep(result);
+  // The sweep and the count-up start when the report is first on screen (on Home it is below the hero).
+  const [box, seen] = useSeenOnce<HTMLDivElement>();
+  const reveal = useSweep(seen ? result : null);
   const sweeping = result != null && reveal < WINDOW;
   const [point, setPoint] = useState<Moment | null>(null);
   const { markers, shades } = useMemo(() => marks(result, clip), [result, clip]);
@@ -85,7 +87,7 @@ export default function ClipReport({
   };
 
   return (
-    <div className="space-y-8">
+    <div ref={box} className="space-y-8">
       <div className="grid grid-cols-[96px_1fr] items-start gap-5 md:grid-cols-[140px_1fr] md:gap-8">
         <div className="overflow-hidden rounded-[4px] bg-panel" style={{ aspectRatio: clip.strip?.aspect ?? 9 / 16 }}>
           {clip.url && (
@@ -101,7 +103,7 @@ export default function ClipReport({
             />
           )}
         </div>
-        <div className="min-w-0">{result ? <ScoreBand result={result} /> : status}</div>
+        <div className="min-w-0">{result ? <ScoreBand result={result} animate={seen} /> : status}</div>
       </div>
 
       {result && result.warnings.length > 0 && (

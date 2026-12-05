@@ -32,10 +32,10 @@ mlruns/
 *.webm
 *.mkv
 *.avi
-# ... with ONE exception: the hero clip, our own code-drawn 4 s countdown (no dataset footage), needed
+# ... with ONE exception: the hero clip, our own code-drawn 6 s countdown (no dataset footage), needed
 # because Vercel and the Docker image build from the repo. Exactly this path, no wildcard; see DECISIONS.md.
 # Remake it with `uv run python web/scripts/make_hero_clip.py`. tests/test_repo_hygiene.py enforces this.
-!/web/public/media/hook-loop.mp4
+!/web/public/media/countdown.mp4
 
 # Playwright MCP console logs
 .playwright-mcp/
