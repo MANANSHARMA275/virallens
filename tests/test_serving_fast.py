@@ -32,9 +32,19 @@ def test_reason_text_is_plain_and_signed():
 
 def test_pca_parts_are_summed_into_one_reason():
     assert pipeline.reason_key("clip_pc7") == "clip_pc"
-    assert pipeline.reason_key("speech_pc0") == "speech_pc"
-    assert pipeline.reason_key("has_speech") == "speech_pc"  # "someone speaks" counts with the speech content
     assert pipeline.reason_key("cuts_first3s") == "cuts_first3s"
+
+
+def test_reasons_and_tips_never_mention_speech():
+    """The served model has no speech input (Whisper dropped), so no reason or tip text may claim it."""
+    import re
+
+    from virallens.serving import explain
+
+    texts = list(pipeline.GROUPS.values()) + [label for label, _ in pipeline.LABELS.values()]
+    texts.append(open(explain.__file__).read())  # tip prompts and rule-based templates
+    for t in texts:
+        assert not re.search(r"speech|speak|transcri|whisper|what is said", t, re.I), t[:80]
 
 
 def test_conformal_offset_reaches_the_target_coverage():
