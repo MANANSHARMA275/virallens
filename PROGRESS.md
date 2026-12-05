@@ -162,9 +162,8 @@
   35 screenshots -> ~/Desktop/final-screens-v2.zip. gsap and motion removed; the one allowed video is now
   `web/public/media/countdown.mp4`.
 ## In progress / next
-- The website redesign (D0-D6) is committed locally. Next, for Manan: push it, then deploy the API and worker
-  (deploy/README.md) and the website on Vercel.
-- Manan: add your LinkedIn URL in `web/src/lib/links.ts` (the About page hides the link while it is empty).
+- The website redesign is pushed (CI green on 5ee56e8). Next: deploy the API and worker (deploy/README.md;
+  production rate limit 10 per IP per hour, checked by tests/test_rate_limit_default.py), then the website on Vercel.
 - Optional later: data/videos can be deleted once the parity kit has been built for the server (not deleted).
 
 ## Key numbers

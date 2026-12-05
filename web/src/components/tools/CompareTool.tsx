@@ -10,11 +10,14 @@ import { ApiError, checkFile, compare, waitForJob, type AnalyzeResult, type Comp
 import { compareHeadline, compareSentence } from "@/lib/compare";
 import { WINDOW } from "@/lib/moments";
 import { useLinkedClock, useSeenOnce, useSweep } from "@/lib/playback";
+import { site } from "@/lib/site";
 import { useClip, type Clip } from "@/lib/useClip";
 
 import { DropArea, FilePick, STATUS_TEXT, useElapsed } from "./AnalyzeTool";
 
 type Side = "a" | "b";
+const P = site.final.pair_accuracy; // measured on validation pairs (results/final.json, via site.json)
+const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 const NAME: Record<Side, string> = { a: "Edit A", b: "Edit B" };
 
 /** One edit's timeline: the drop target while empty, then its frames, sound and markers. */
@@ -224,8 +227,9 @@ export default function CompareTool() {
             <>
               <p className="heading text-xl md:text-2xl">{compareSentence(c)}</p>
               <p className="mt-2 max-w-2xl text-sm text-muted">
-                On pairs of videos the model had not seen, it put the stronger opening first less than 65% of the time
-                when the scores were under {c.threshold_points} points apart, so below that it doesn&rsquo;t pick one.
+                On {P.pairs.toLocaleString("en-US")} pairs of videos the model had not trained on, it put the stronger
+                opening first only {pct(P.below_lowest)} to {pct(P.below_highest)} of the time when the scores were under{" "}
+                {c.threshold_points} points apart (a coin flip gets 50%), so below that it doesn&rsquo;t pick one.
               </p>
             </>
           ) : (
