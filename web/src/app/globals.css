@@ -1,0 +1,175 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------
+   Design tokens: one dark palette, one electric accent.
+   ------------------------------------------------------------------ */
+@theme {
+  --color-ink: #0a0a0b;        /* page background: near-black */
+  --color-ink-2: #121214;      /* raised surfaces */
+  --color-paper: #ece9e2;      /* main text: warm off-white (contrast 16:1 on ink) */
+  --color-muted: #9a9a93;      /* secondary text (contrast 7:1 on ink) */
+  --color-line: rgb(236 233 226 / 0.12); /* thin grid lines */
+  --color-accent: #d4ff3a;     /* the one electric accent: acid lime */
+  --color-warn: #ff5c39;       /* "lowers the hook" */
+
+  --font-display: var(--nf-display), "Impact", sans-serif;
+  --font-serif: var(--nf-serif), Georgia, serif;
+  --font-mono: var(--nf-mono), ui-monospace, monospace;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html {
+  background: var(--color-ink);
+  color: var(--color-paper);
+  scrollbar-color: #2a2a2e var(--color-ink);
+}
+
+body {
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  line-height: 1.55;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: var(--color-accent);
+  color: var(--color-ink);
+}
+
+/* Lenis smooth scrolling (its recommended base styles) */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+/* Keyboard focus: always clearly visible */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+@layer components {
+  /* Giant kinetic display type */
+  .display {
+    font-family: var(--font-display);
+    text-transform: uppercase;
+    line-height: 0.86;
+    letter-spacing: -0.01em;
+  }
+  /* Small monospace labels: section numbers, units, captions */
+  .label {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Editorial grid: thin vertical lines behind a section */
+  .grid-lines {
+    background-image: linear-gradient(to right, var(--color-line) 1px, transparent 1px);
+    background-size: calc(100% / 6) 100%;
+  }
+  /* CSS halftone dots: the static fallback for the WebGL halftone */
+  .halftone {
+    background-image: radial-gradient(circle at center, rgb(236 233 226 / 0.14) 0.9px, transparent 1.3px);
+    background-size: 7px 7px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0.95rem 1.4rem;
+    border-radius: 999px;
+    transition: transform 0.3s var(--ease-out-expo), background-color 0.3s, color 0.3s;
+  }
+  .btn-accent {
+    background: var(--color-accent);
+    color: var(--color-ink);
+  }
+  .btn-accent:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
+  .btn-accent:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .btn-ghost {
+    border: 1px solid var(--color-line);
+    color: var(--color-paper);
+  }
+  .btn-ghost:hover {
+    border-color: var(--color-paper);
+  }
+  .field {
+    width: 100%;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--color-line);
+    padding: 0.7rem 0;
+    font-family: var(--font-serif);
+    font-size: 1.15rem;
+    color: var(--color-paper);
+    transition: border-color 0.3s;
+  }
+  .field::placeholder {
+    color: #6e6e69;
+  }
+  .field:focus {
+    outline: none;
+    border-bottom-color: var(--color-accent);
+  }
+}
+
+/* Calm version: no smooth-scroll inertia, no long transitions. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.sr-only-focusable:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* Hero headline: letters rise in one after another (CSS so it starts at first paint). */
+.hero-char {
+  animation: char-in 1.15s var(--ease-out-expo) both;
+  animation-delay: calc(var(--i) * 38ms + 120ms);
+  transform-origin: 50% 100%;
+}
+@keyframes char-in {
+  from {
+    opacity: 0;
+    transform: translateY(85%) rotateX(-75deg);
+    filter: blur(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}

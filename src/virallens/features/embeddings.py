@@ -98,6 +98,52 @@ def device() -> str:
 
 
 # ---------------------------------------------------------------------------
+# Per-video building blocks, shared by the batch passes below AND the serving pipeline
+# (virallens.serving.pipeline), so a new video goes through exactly the same steps as training.
+# ---------------------------------------------------------------------------
+def load_clip(dev: str | None = None):
+    """CLIP model + its image preprocessor, ready for inference."""
+    from transformers import CLIPModel, CLIPProcessor
+
+    dev = dev or device()
+    model = CLIPModel.from_pretrained(CLIP_MODEL).to(dev).eval()
+    proc = CLIPProcessor.from_pretrained(CLIP_MODEL)
+    return model, proc, dev
+
+
+def clip_vectors(images: list, n_videos: int, model, proc, dev: str) -> tuple[np.ndarray, np.ndarray]:
+    """8 frames per video (in order) -> (clip_all, clip_hook), each of shape (n_videos, 512), length 1."""
+    import torch
+
+    with torch.no_grad():
+        pix = proc(images=images, return_tensors="pt")["pixel_values"].to(dev)
+        emb = model.get_image_features(pixel_values=pix)
+        # transformers 5 returns an output object whose pooler_output is the projected
+        # 512-number image embedding; older versions returned that tensor directly.
+        emb = getattr(emb, "pooler_output", emb)
+        emb = torch.nn.functional.normalize(emb, dim=-1).cpu().numpy().reshape(n_videos, 8, -1)
+    # Average the frame vectors, then re-normalise so every video vector has length 1.
+    clip_all = emb.mean(axis=1)
+    clip_hook = emb[:, :4].mean(axis=1)
+    clip_all /= np.linalg.norm(clip_all, axis=1, keepdims=True)
+    clip_hook /= np.linalg.norm(clip_hook, axis=1, keepdims=True)
+    return clip_all, clip_hook
+
+
+def transcribe(path: str | Path) -> dict:
+    """Speech -> {"transcript", "language"}. Raises if the file can't be read (callers decide what to do)."""
+    import mlx_whisper
+
+    # condition_on_previous_text=False: stops Whisper repeating itself on music or silence.
+    r = mlx_whisper.transcribe(str(path), path_or_hf_repo=WHISPER_MODEL, verbose=None,
+                               condition_on_previous_text=False)
+    segs = r.get("segments", [])
+    # Keep only segments Whisper is fairly sure contain speech; music often yields made-up words.
+    text = " ".join(s["text"].strip() for s in segs if s.get("no_speech_prob", 0) < 0.6).strip()
+    return {"transcript": text, "language": r.get("language", "")}
+
+
+# ---------------------------------------------------------------------------
 # Part files: save progress per pass, skip what's done
 # ---------------------------------------------------------------------------
 def done(pass_name: str) -> set[str]:
@@ -129,13 +175,14 @@ def clip_pass(files: list[Path]) -> None:
     import torch
     from transformers import CLIPModel, CLIPProcessor
 
-    todo = [f for f in files if f.stem not in done("clip")]
+    # Read the finished Ids ONCE. Calling done() inside the list comprehension re-read every part file
+    # for every video (4,500 x 142 reads) and stalled the start for over 10 minutes.
+    finished = done("clip")
+    todo = [f for f in files if f.stem not in finished]
     print(f"[clip] to do: {len(todo)}", flush=True)
     if not todo:
         return
-    dev = device()
-    model = CLIPModel.from_pretrained(CLIP_MODEL).to(dev).eval()
-    proc = CLIPProcessor.from_pretrained(CLIP_MODEL)
+    model, proc, dev = load_clip()
     start = time.time()
     for b in range(0, len(todo), VIDEOS_PER_BATCH):
         batch, images, owners = todo[b: b + VIDEOS_PER_BATCH], [], []
@@ -151,18 +198,7 @@ def clip_pass(files: list[Path]) -> None:
                 owners.append(f.stem)
         if not images:
             continue
-        with torch.no_grad():
-            pix = proc(images=images, return_tensors="pt")["pixel_values"].to(dev)
-            emb = model.get_image_features(pixel_values=pix)
-            # transformers 5 returns an output object whose pooler_output is the projected
-            # 512-number image embedding; older versions returned that tensor directly.
-            emb = getattr(emb, "pooler_output", emb)
-            emb = torch.nn.functional.normalize(emb, dim=-1).cpu().numpy().reshape(len(owners), 8, -1)
-        # Average the frame vectors, then re-normalise so every video vector has length 1.
-        clip_all = emb.mean(axis=1)
-        clip_hook = emb[:, :4].mean(axis=1)
-        clip_all /= np.linalg.norm(clip_all, axis=1, keepdims=True)
-        clip_hook /= np.linalg.norm(clip_hook, axis=1, keepdims=True)
+        clip_all, clip_hook = clip_vectors(images, len(owners), model, proc, dev)
         d = clip_all.shape[1]
         df = pd.DataFrame(np.hstack([clip_all, clip_hook]).astype(np.float32),
                           columns=[f"clip_all_{i}" for i in range(d)] + [f"clip_hook_{i}" for i in range(d)])
@@ -182,20 +218,13 @@ def clip_pass(files: list[Path]) -> None:
 # Pass 2: Whisper transcripts
 # ---------------------------------------------------------------------------
 def whisper_pass(files: list[Path]) -> None:
-    import mlx_whisper
-
-    todo = [f for f in files if f.stem not in done("whisper")]
+    finished = done("whisper")
+    todo = [f for f in files if f.stem not in finished]
     print(f"[whisper] to do: {len(todo)}", flush=True)
     rows, start = [], time.time()
     for i, f in enumerate(todo, 1):
         try:
-            # condition_on_previous_text=False: stops Whisper repeating itself on music or silence.
-            r = mlx_whisper.transcribe(str(f), path_or_hf_repo=WHISPER_MODEL, verbose=None,
-                                       condition_on_previous_text=False)
-            segs = r.get("segments", [])
-            # Keep only segments Whisper is fairly sure contain speech; music often yields made-up words.
-            text = " ".join(s["text"].strip() for s in segs if s.get("no_speech_prob", 0) < 0.6).strip()
-            rows.append({"Id": f.stem, "transcript": text, "language": r.get("language", "")})
+            rows.append({"Id": f.stem, **transcribe(f)})
         except Exception as e:
             # Videos without an audio track land here; that's expected, record an empty transcript.
             rows.append({"Id": f.stem, "transcript": "", "language": ""})

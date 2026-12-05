@@ -1,0 +1,10 @@
+# Caddy: HTTPS in front of the API. It gets and renews a free Let's Encrypt certificate by itself
+# (the domain's DNS must point at the server, and ports 80 + 443 must be open).
+{$API_DOMAIN} {
+	encode gzip
+	# compare = two videos of up to 100 MB each, plus form fields
+	request_body {
+		max_size 210MB
+	}
+	reverse_proxy api:8000
+}

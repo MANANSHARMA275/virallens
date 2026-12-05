@@ -4,10 +4,13 @@ Run (after handcrafted + embeddings features exist):
     uv run python -m virallens.models.ablation
 
 Same splits (from data/splits.parquet) and metrics for every group. Feature groups:
-  text         7 simple text features + title/description MiniLM embedding (PCA to 32)
+  text         6 simple text features + title/description MiniLM embedding (PCA to 32)
+               (not the link-domain flag: an uploaded video has no link, so the app can't use it)
   handcrafted  video + audio features (duration, cuts, motion, brightness, loudness, ...)
   clip         CLIP image embedding of the whole video (PCA to 32)
   speech       Whisper transcript MiniLM embedding (PCA to 16) + has_speech
+  video        handcrafted + clip (what the app knows when there's no title or description)
+  no_speech    everything except speech (does the app need Whisper at all?)
   all          everything above together
 
 PCA is fit on the TRAIN rows only. LightGBM uses settings for small data (few leaves, many rows per leaf),
@@ -23,9 +26,9 @@ from pathlib import Path
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
-from sklearn.decomposition import PCA
 
-from virallens.features.tabular import FEATURES as TABULAR
+from virallens.features.pca import PCA, apply_pcas, fit_pcas  # noqa: F401  (PCA kept for type hints)
+from virallens.features.tabular import SERVING_FEATURES as TABULAR
 from virallens.models.evaluate import evaluate, evaluate_with_ci, fmt
 from virallens.models.splits import load_splits
 from virallens.models.tracking import log_experiment
@@ -57,17 +60,8 @@ def load_subset() -> pd.DataFrame:
     return df
 
 
-def pca_block(df: pd.DataFrame, prefix: str, n: int, name: str) -> pd.DataFrame:
-    """PCA fit on the train rows only, applied to all rows."""
-    cols = [c for c in df.columns if c.startswith(prefix)]
-    X = df[cols].to_numpy(np.float32)
-    pca = PCA(n_components=n, random_state=42).fit(X[df["split"].to_numpy() == "train"])
-    return pd.DataFrame(pca.transform(X), columns=[f"{name}_pc{i}" for i in range(n)], index=df.index)
-
-
-def build_groups(df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, list[str]]]:
-    blocks = [pca_block(df, "txt_", 32, "text"), pca_block(df, "clip_all_", 32, "clip"),
-              pca_block(df, "asr_", 16, "speech")]
+def build_groups(df: pd.DataFrame, pcas: dict[str, PCA] | None = None) -> tuple[pd.DataFrame, dict[str, list[str]]]:
+    blocks = apply_pcas(df, pcas or fit_pcas(df))
     X = pd.concat([df[["Id", "split", "ECR"] + TABULAR + HANDCRAFTED + ["has_speech"]]] + blocks, axis=1)
     groups = {
         "text": TABULAR + list(blocks[0].columns),
@@ -75,11 +69,14 @@ def build_groups(df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, list[str]]]:
         "clip": list(blocks[1].columns),
         "speech": list(blocks[2].columns) + ["has_speech"],
     }
-    groups["all"] = [c for g in groups.values() for c in g]
+    groups["video"] = groups["handcrafted"] + groups["clip"]
+    groups["no_speech"] = groups["text"] + groups["handcrafted"] + groups["clip"]
+    groups["all"] = groups["no_speech"] + groups["speech"]
     return X, groups
 
 
 def fit_predict(X: pd.DataFrame, cols: list[str], params: dict = PARAMS):
+    """Train on train, early-stop on val, predict every split (clipped to 0..1, the range of ECR)."""
     parts = {s: X[X["split"] == s] for s in ("train", "val", "test")}
     dtrain = lgb.Dataset(parts["train"][cols], label=parts["train"]["ECR"])
     dval = lgb.Dataset(parts["val"][cols], label=parts["val"]["ECR"], reference=dtrain)

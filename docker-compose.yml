@@ -1,0 +1,106 @@
+# The whole app with one command:   docker compose up --build
+#   website  http://localhost:3000
+#   API      http://localhost:8000/docs
+# Needs: a .env file (copy .env.example) and the trained model bundle in ./models/serving
+# (uv run python -m virallens.models.final). Models are mounted, never baked into an image.
+
+x-backend: &backend
+  build: .
+  image: virallens-backend
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    REDIS_URL: redis://redis:6379/0
+    UPLOAD_DIR: /uploads
+  volumes:
+    - uploads:/uploads          # the API saves uploads here; the worker reads and deletes them
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    <<: *backend
+    command: uvicorn virallens.serving.api:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - uploads:/uploads
+      - ./models/serving:/models/serving:ro   # read-only: the API only checks the bundle exists
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  worker:
+    <<: *backend
+    # One video at a time: the models need ~1.5 GB of memory.
+    command: celery -A virallens.serving.worker worker --concurrency 1 --loglevel info
+    volumes:
+      - uploads:/uploads
+      - ./models:/models          # the bundle + a cache for the CLIP/MiniLM weights (downloaded once)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # lets the worker reach Ollama running on the host
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A virallens.serving.worker inspect ping -d celery@$$HOSTNAME --timeout 5 | grep -q pong"]
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 120s
+
+  web:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
+    ports:
+      - "3000:3000"
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Optional: Ollama inside Docker (for a server without a native Ollama). Start with:
+  #   docker compose --profile llm up -d   and set OLLAMA_URL=http://ollama:11434 in .env
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["llm"]
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  uploads:
+  ollama:

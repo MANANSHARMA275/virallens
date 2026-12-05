@@ -1,0 +1,177 @@
+"""API tests: FastAPI's TestClient + Celery in eager mode (tasks run inline, no Redis).
+
+The real model is swapped for a fake `analyze_video`, so these tests check the plumbing (validation,
+jobs table, task flow, file clean-up, response shapes) in seconds. The real model is covered by the
+slow test in test_serving_skew.py.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+
+import pytest
+from conftest import needs_ffmpeg
+from fastapi.testclient import TestClient
+
+from virallens.serving import pipeline, uploads
+from virallens.serving.api import app
+from virallens.serving.settings import settings
+
+client = TestClient(app)
+
+
+def fake_result(percentile: int, low: int, high: int, contrib: dict | None = None) -> dict:
+    """A result with the same shape as pipeline.analyze_video returns."""
+    return {
+        "hook_percentile": percentile,
+        "headline": f"Your hook is better than about {percentile}% of short videos in our dataset.",
+        "range": {"low": low, "high": high, "level": 80},
+        "reasons": [{"feature": "cuts_first3s", "label": "Cuts in the first 3 seconds", "value": "2",
+                     "effect_points": 3.1, "direction": "up",
+                     "text": "Cuts in the first 3 seconds (2) raises the predicted hook by about 3.1 points."}],
+        "similar": [{"similarity": 0.91, "hook_decile": 7, "duration_s": 9.5, "cuts_first3s": 1, "has_audio": 1}],
+        "video": {"duration_s": 6.0, "has_audio": 1, "cuts_first3s": 2, "seconds_to_first_cut": 1.2,
+                  "loudness_db_first3s": -20.0, "silence_share_first3s": 0.0, "is_vertical": 1, "has_title": 0,
+                  "has_description": 0},
+        "model": {"name": "LightGBM (test)", "test_srocc": 0.3, "test_srocc_ci": [0.2, 0.4], "range_coverage": 0.8},
+        "disclaimer": pipeline.DISCLAIMER,
+        "seconds": 0.1,
+        "_contrib": contrib or {"cuts_first3s": 0.031},
+    }
+
+
+@pytest.fixture
+def fake_model(monkeypatch):
+    """Replace the real model; record which files it saw (to check they get deleted)."""
+    seen = []
+
+    def fake(path, title=None, description=None):
+        seen.append(path)
+        return fake_result(64, 40, 85)
+
+    monkeypatch.setattr(pipeline, "analyze_video", fake)
+    return seen
+
+
+def upload(path, name=None, content_type="video/mp4"):
+    return (name or path.name, open(path, "rb"), content_type)
+
+
+# --- basic endpoints ---------------------------------------------------------------------
+def test_health_reports_each_part():
+    r = client.get("/health")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["database"] is True and body["broker"] is True  # SQLite + eager Celery in tests
+    assert set(body) == {"status", "database", "broker", "model_bundle"}
+
+
+def test_unknown_job_is_404():
+    assert client.get("/jobs/does-not-exist").status_code == 404
+
+
+# --- the analyze flow -------------------------------------------------------------------------
+@needs_ffmpeg
+def test_analyze_creates_job_and_returns_result(video_6s, fake_model):
+    r = client.post("/analyze", files={"video": upload(video_6s)}, data={"title": "My #first video"})
+    assert r.status_code == 202
+    job_id = r.json()["job_id"]
+    j = client.get(f"/jobs/{job_id}").json()
+    assert j["status"] == "done" and j["type"] == "analyze"
+    assert j["result"]["hook_percentile"] == 64
+    assert j["result"]["range"] == {"low": 40, "high": 85, "level": 80}
+    assert "_contrib" not in j["result"]  # internal fields never leave the worker
+    assert not any(__import__("pathlib").Path(p).exists() for p in fake_model)  # upload deleted
+
+
+@needs_ffmpeg
+def test_failed_job_reports_a_plain_error_and_deletes_the_file(video_6s, monkeypatch):
+    seen = []
+
+    def boom(path, *a, **k):
+        seen.append(path)
+        raise RuntimeError("internal detail that users must not see")
+
+    monkeypatch.setattr(pipeline, "analyze_video", boom)
+    job_id = client.post("/analyze", files={"video": upload(video_6s)}).json()["job_id"]
+    j = client.get(f"/jobs/{job_id}").json()
+    assert j["status"] == "failed" and "couldn't analyse" in j["error"] and "internal" not in j["error"]
+    assert not __import__("pathlib").Path(seen[0]).exists()
+
+
+@needs_ffmpeg
+def test_compare_returns_both_results_and_a_verdict(video_6s, monkeypatch):
+    results = iter([fake_result(80, 70, 90, {"cuts_first3s": 0.05}), fake_result(30, 20, 40, {"cuts_first3s": -0.02})])
+    monkeypatch.setattr(pipeline, "analyze_video", lambda *a, **k: next(results))
+    r = client.post("/compare", files={"video_a": upload(video_6s), "video_b": upload(video_6s)})
+    assert r.status_code == 202
+    j = client.get(f"/jobs/{r.json()['job_id']}").json()
+    assert j["status"] == "done"
+    c = j["result"]["comparison"]
+    assert c["winner"] == "a" and not c["too_close"] and c["difference_points"] == 50
+    assert c["why"] and "edit A" in c["why"][0]
+
+
+# --- input validation -------------------------------------------------------------------------
+@needs_ffmpeg
+def test_wrong_file_type_is_rejected(video_6s):
+    r = client.post("/analyze", files={"video": upload(video_6s, name="clip.avi", content_type="video/x-msvideo")})
+    assert r.status_code == 415 and ".mp4 or .mov" in r.json()["detail"]
+
+
+def test_text_file_renamed_to_mp4_is_rejected(tmp_path):
+    fake = tmp_path / "notes.mp4"
+    fake.write_text("this is not a video")
+    r = client.post("/analyze", files={"video": upload(fake)})
+    assert r.status_code == 422 and "couldn't read" in r.json()["detail"]
+
+
+def test_too_big_is_rejected_and_not_kept(tmp_path, monkeypatch):
+    monkeypatch.setattr(uploads, "settings", dataclasses.replace(settings, max_upload_mb=1))
+    big = tmp_path / "big.mp4"
+    big.write_bytes(b"\0" * (1024 * 1024 + 10))
+    before = set(settings.upload_dir.glob("*")) if settings.upload_dir.exists() else set()
+    r = client.post("/analyze", files={"video": upload(big)})
+    assert r.status_code == 413 and "1 MB" in r.json()["detail"]
+    assert set(settings.upload_dir.glob("*")) == before  # the partial file was removed
+
+
+@needs_ffmpeg
+def test_too_short_is_rejected(video_4s):
+    r = client.post("/analyze", files={"video": upload(video_4s)})
+    assert r.status_code == 422 and "between 5 and 90 seconds" in r.json()["detail"]
+
+
+@needs_ffmpeg
+def test_too_long_is_rejected(video_6s, monkeypatch):
+    monkeypatch.setattr(uploads, "settings", dataclasses.replace(settings, max_seconds=5.5))
+    r = client.post("/analyze", files={"video": upload(video_6s)})
+    assert r.status_code == 422 and "6.0 s long" in r.json()["detail"]
+
+
+def test_overlong_title_is_rejected(tmp_path):
+    f = tmp_path / "x.mp4"
+    f.write_bytes(b"x")
+    r = client.post("/analyze", files={"video": upload(f)}, data={"title": "a" * 301})
+    assert r.status_code == 422
+
+
+@needs_ffmpeg
+def test_compare_rejects_bad_second_video_and_cleans_the_first(video_6s, tmp_path):
+    bad = tmp_path / "b.txt"
+    bad.write_text("nope")
+    before = set(settings.upload_dir.glob("*")) if settings.upload_dir.exists() else set()
+    r = client.post("/compare", files={"video_a": upload(video_6s), "video_b": upload(bad, content_type="text/plain")})
+    assert r.status_code == 415
+    assert set(settings.upload_dir.glob("*")) == before
+
+
+# --- compare logic (no API) -------------------------------------------------------------------
+def test_overlapping_ranges_are_too_close_to_call():
+    c = pipeline.compare_results(fake_result(52, 30, 75), fake_result(50, 28, 74))
+    assert c["too_close"] and c["winner"] is None and "Too close to call" in c["verdict"]
+
+
+def test_range_overlap_is_intersection_over_union():
+    assert pipeline.range_overlap({"low": 0, "high": 50}, {"low": 25, "high": 75}) == pytest.approx(1 / 3)
+    assert pipeline.range_overlap({"low": 0, "high": 10}, {"low": 20, "high": 30}) == 0

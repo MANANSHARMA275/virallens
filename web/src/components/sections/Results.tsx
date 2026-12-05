@@ -1,0 +1,202 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
+import SectionIntro from "@/components/ui/SectionIntro";
+import site from "@/data/site.json";
+import { gsap } from "@/lib/gsap";
+import { useReducedMotion } from "@/lib/hooks";
+
+const F = site.final;
+const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
+
+function Metric({ label, value, lo, hi, note, fmt = (v: number) => v.toFixed(3) }: {
+  label: string;
+  value: number;
+  lo: number;
+  hi: number;
+  note: string;
+  fmt?: (v: number) => string;
+}) {
+  return (
+    <div className="bg-ink px-6 py-10 md:px-8">
+      <p className="label">{label}</p>
+      <p className="num mt-4 text-[clamp(2.6rem,4.5vw,4rem)] leading-none">{fmt(value)}</p>
+      <p className="num mt-3 text-sm text-muted">
+        95% CI [{fmt(lo)}, {fmt(hi)}]
+      </p>
+      <p className="mt-4 text-base leading-snug text-paper/75">{note}</p>
+    </div>
+  );
+}
+
+/** Ablation: test Spearman per feature group, bars with 95% interval whiskers. */
+function Ablation() {
+  const rows = [...site.ablation].sort((a, b) => b.value - a.value);
+  const max = Math.max(0.6, ...rows.map((r) => r.hi));
+  const W = 1000;
+  const ROW = 52;
+  const L = 300;
+  const sx = (v: number) => L + (Math.max(0, v) / max) * (W - L - 70);
+  return (
+    <svg viewBox={`0 0 ${W} ${rows.length * ROW + 40}`} className="h-auto w-full" role="img" aria-labelledby="abl-title abl-desc">
+      <title id="abl-title">Ablation: test Spearman correlation by feature group</title>
+      <desc id="abl-desc">{rows.map((r) => `${r.label}: ${r.value} (95% CI ${r.lo} to ${r.hi})`).join("; ")}</desc>
+      {[0, 0.2, 0.4, 0.6].filter((t) => t <= max).map((t) => (
+        <g key={t}>
+          <line x1={sx(t)} x2={sx(t)} y1={0} y2={rows.length * ROW} stroke="rgb(236 233 226 / 0.1)" />
+          <text x={sx(t)} y={rows.length * ROW + 28} textAnchor="middle" fill="#9a9a93" fontSize="14" fontFamily="var(--font-mono)">
+            {t.toFixed(1)}
+          </text>
+        </g>
+      ))}
+      {rows.map((r, i) => {
+        const y = i * ROW + 12;
+        const hit = r.group === site.final.name.match(/\((.*)\)/)?.[1];
+        return (
+          <g key={r.group}>
+            <text x={L - 16} y={y + 20} textAnchor="end" fill={hit ? "#d4ff3a" : "#ece9e2"} fontSize="17" fontFamily="var(--font-serif)">
+              {r.label}
+            </text>
+            <rect className="abl-bar" x={L} y={y + 4} width={sx(r.value) - L} height="22" rx="3" fill={hit ? "#d4ff3a" : "#3a3a40"} />
+            <line className="abl-ci" x1={sx(r.lo)} x2={sx(r.hi)} y1={y + 15} y2={y + 15} stroke="#ece9e2" strokeWidth="2" />
+            <text className="abl-ci" x={sx(r.hi) + 10} y={y + 20} fill="#9a9a93" fontSize="14" fontFamily="var(--font-mono)">
+              {r.value.toFixed(3)}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+const BOXES = [
+  { id: "web", x: 20, y: 40, w: 200, label: "Website", sub: "Next.js · Three.js" },
+  { id: "api", x: 290, y: 40, w: 200, label: "API", sub: "FastAPI · Pydantic" },
+  { id: "redis", x: 560, y: 40, w: 180, label: "Queue", sub: "Redis" },
+  { id: "worker", x: 800, y: 40, w: 180, label: "Worker", sub: "Celery · models" },
+  { id: "pg", x: 560, y: 190, w: 180, label: "Jobs", sub: "Postgres" },
+  { id: "llm", x: 800, y: 190, w: 180, label: "Tips", sub: "local LLM / template" },
+  { id: "data", x: 20, y: 340, w: 200, label: "SnapUGC", sub: "106k labels · 4.5k videos" },
+  { id: "wh", x: 290, y: 340, w: 200, label: "Warehouse", sub: "Spark · dbt · DuckDB" },
+  { id: "feat", x: 560, y: 340, w: 180, label: "Features", sub: "CLIP · audio · MiniLM" },
+  { id: "model", x: 800, y: 340, w: 180, label: "Model", sub: "LightGBM + ranges" },
+];
+const ARROWS = [
+  "M220 75 H290", "M490 75 H560", "M740 75 H800", "M890 110 V190", "M800 225 H740", "M650 190 V110",
+  "M220 375 H290", "M490 375 H560", "M740 375 H800", "M890 340 V260",
+];
+
+function Architecture() {
+  return (
+    <svg viewBox="0 0 1000 440" className="h-auto w-full" role="img" aria-labelledby="arch-title arch-desc">
+      <title id="arch-title">Architecture</title>
+      <desc id="arch-desc">
+        Online: the website sends videos to the FastAPI API, which queues a job in Redis; a Celery worker computes
+        features, runs the model and the tips, and stores the result in Postgres, which the website polls. Offline:
+        SnapUGC data goes through Spark, dbt and DuckDB, then feature extraction, then LightGBM training, which
+        produces the model the worker loads.
+      </desc>
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="#d4ff3a" />
+        </marker>
+      </defs>
+      <text x="20" y="22" fill="#9a9a93" fontSize="13" fontFamily="var(--font-mono)">ONLINE · EVERY UPLOAD</text>
+      <text x="20" y="322" fill="#9a9a93" fontSize="13" fontFamily="var(--font-mono)">OFFLINE · TRAINING</text>
+      <line x1="20" x2="980" y1="290" y2="290" stroke="rgb(236 233 226 / 0.12)" strokeDasharray="4 6" />
+      {ARROWS.map((d) => (
+        <path key={d} className="arch-arrow" d={d} pathLength={1} strokeDasharray="1" stroke="#d4ff3a" strokeWidth="2" fill="none" markerEnd="url(#arrow)" />
+      ))}
+      {BOXES.map((b) => (
+        <g key={b.id} className="arch-box">
+          <rect x={b.x} y={b.y} width={b.w} height="70" rx="12" fill="#121214" stroke="rgb(236 233 226 / 0.25)" />
+          <text x={b.x + 16} y={b.y + 30} fill="#ece9e2" fontSize="19" fontFamily="var(--font-serif)">{b.label}</text>
+          <text x={b.x + 16} y={b.y + 52} fill="#9a9a93" fontSize="12.5" fontFamily="var(--font-mono)">{b.sub}</text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+export default function Results() {
+  const ref = useRef<HTMLElement>(null);
+  const reduced = useReducedMotion();
+
+  useEffect(() => {
+    if (reduced) return;
+    const ctx = gsap.context(() => {
+      gsap.from(".abl-bar", {
+        scaleX: 0,
+        transformOrigin: "0% 50%",
+        stagger: 0.08,
+        duration: 1.2,
+        ease: "expo.out",
+        scrollTrigger: { trigger: ".abl-wrap", start: "top 75%" },
+      });
+      gsap.from(".abl-ci", { opacity: 0, stagger: 0.08, delay: 0.6, duration: 0.6, scrollTrigger: { trigger: ".abl-wrap", start: "top 75%" } });
+      const arch = { trigger: ".arch-wrap", start: "top 75%" };
+      gsap.from(".arch-box", { opacity: 0, y: 20, stagger: 0.07, duration: 0.8, ease: "power3.out", scrollTrigger: arch });
+      gsap.fromTo(".arch-arrow", { strokeDashoffset: 1 }, { strokeDashoffset: 0, stagger: 0.08, delay: 0.5, duration: 0.7, scrollTrigger: arch });
+    }, ref);
+    return () => ctx.revert();
+  }, [reduced]);
+
+  const cmp = F.compared as Record<string, { val_srocc: number; test_srocc: number; lo: number; hi: number }>;
+  return (
+    <section ref={ref} id="results" className="relative border-t border-line py-28 md:py-40" aria-labelledby="results-title">
+      <SectionIntro index="06" label="Results" id="results-title" title={<>Honest numbers</>}>
+        <p>
+          Every model was chosen on a validation set and scored once on videos it had never seen. Brackets are 95%
+          bootstrap confidence intervals.
+        </p>
+      </SectionIntro>
+
+      <div className="mx-auto mt-16 grid max-w-[1400px] gap-px border-y border-line bg-line md:grid-cols-4">
+        <Metric label="Ranking (Spearman)" {...F.srocc} note={`Does the model put ${F.n.test} unseen videos in the right order? 0 = random, 1 = perfect.`} />
+        <Metric label="Linear fit (Pearson)" {...F.plcc} note="How well predicted and true hook scores line up." />
+        <Metric label="Average error" {...F.mae} note="Mean distance from the true score, on the 0-1 scale. Always guessing 0.5 scores 0.25." />
+        <Metric
+          label="80% range coverage"
+          {...F.range_coverage}
+          fmt={pct}
+          note={`Share of test videos whose true score fell inside their range (target 80%; ${pct(F.range_coverage.raw)} before calibration).`}
+        />
+      </div>
+
+      <div className="mx-auto mt-24 grid max-w-[1400px] gap-12 px-6 md:grid-cols-12 md:px-10">
+        <div className="md:col-span-4">
+          <h3 className="display text-[clamp(2.2rem,3.5vw,3.4rem)]">What actually predicts a hook?</h3>
+          <p className="mt-6 text-lg leading-snug text-paper/80">
+            Ablation: the same model trained on one kind of information at a time, on the {F.n.test} test videos.
+            The highlighted bar is what the app uses. Whiskers show the 95% interval: where they overlap, the
+            difference may be luck.
+          </p>
+          <p className="mt-6 text-lg leading-snug text-paper/80">
+            On all {site.text_model.n_test.toLocaleString("en-US")} test videos, text alone reaches{" "}
+            <span className="num">{site.text_model.srocc.value}</span> [{site.text_model.srocc.lo},{" "}
+            {site.text_model.srocc.hi}], against <span className="num">{site.text_model.baseline_srocc.value}</span>{" "}
+            for the best simple baseline.
+          </p>
+          {cmp.fusion && (
+            <p className="mt-6 text-lg leading-snug text-paper/80">
+              A small PyTorch fusion network scored <span className="num">{cmp.fusion.test_srocc}</span> [{cmp.fusion.lo},{" "}
+              {cmp.fusion.hi}]; averaging it with LightGBM, <span className="num">{cmp.average.test_srocc}</span>.
+            </p>
+          )}
+        </div>
+        <figure className="abl-wrap md:col-span-8">
+          <Ablation />
+          <figcaption className="label mt-3">Test Spearman correlation, higher is better</figcaption>
+        </figure>
+      </div>
+
+      <div className="mx-auto mt-28 max-w-[1400px] px-6 md:px-10">
+        <h3 className="display text-[clamp(2.2rem,3.5vw,3.4rem)]">How it fits together</h3>
+        <figure className="arch-wrap mt-10">
+          <Architecture />
+        </figure>
+      </div>
+    </section>
+  );
+}
