@@ -13,16 +13,10 @@ from __future__ import annotations
 
 import os
 import shutil
-
-# pytest runs every test in ONE process, and a few tests use FAISS while others load LightGBM. On macOS
-# their two OpenMP copies clash (see virallens/__init__.py); with FAISS loaded first, the small
-# LightGBM work in these tests is fine. The app and training scripts never mix the two at all.
-try:
-    import faiss  # noqa: F401
-except ImportError:
-    pass
 import subprocess
+import sys
 import tempfile
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -32,6 +26,15 @@ os.environ["CELERY_EAGER"] = "1"
 os.environ["DATABASE_URL"] = f"sqlite:///{_TMP / 'jobs.sqlite'}"
 os.environ["UPLOAD_DIR"] = str(_TMP / "uploads")
 os.environ["LLM_PROVIDER"] = "template"
+
+
+def run_isolated(code: str) -> None:
+    """Run test code in a fresh Python process. For the few tests that use FAISS: pytest runs every test
+    in ONE process, and on macOS FAISS and LightGBM each bring their own OpenMP library; once both are
+    loaded, LightGBM can crash (exit 139). Loading FAISS first did NOT protect the slow tests that load
+    the real model (seen 5 Dec), so FAISS never enters the pytest process at all."""
+    subprocess.run([sys.executable, "-c", textwrap.dedent(code)], check=True, timeout=120)
+
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
 

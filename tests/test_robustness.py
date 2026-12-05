@@ -41,10 +41,12 @@ def phone_export(src: Path, dst: Path) -> Path:
     cmd = [
         "ffmpeg", "-v", "error", "-y", "-i", str(src),
         "-vf", "scale=1080:-2:flags=lanczos",
-        "-c:v", "libx264", "-profile:v", "high", "-preset", "fast", "-crf", "18",
+        "-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", "18",
         "-c:a", "aac", "-ar", "48000", "-b:a", "192k", str(dst),
     ]  # fmt: skip
-    subprocess.run(cmd, check=True, capture_output=True, timeout=300)
+    subprocess.run(
+        cmd, check=True, capture_output=True, timeout=900
+    )  # 1080p encodes are slow on 8 GB with models loaded
     return dst
 
 
@@ -54,7 +56,10 @@ def test_phone_export_keeps_the_score(tmp_path):
     preds = pd.read_parquet(FEAT / "final_preds.parquet").query("split == 'val'").sort_values("Id")
     # Every 34th val video: spread over the set, and a different pick from the parity test's.
     chosen = preds.iloc[17 :: len(preds) // N_VIDEOS].head(N_VIDEOS)
-    text = pd.read_parquet(ROOT / "data/parquet/train.parquet", columns=["Id", "Title", "Description"]).set_index("Id")
+    # Raw title/description, as a user would type them (see test_serving_skew.py); read-only.
+    raw = pd.read_csv(ROOT / "data/raw/train_data.csv", usecols=["Id", "Title", "Description"], dtype=str)
+    text = raw.set_index("Id").loc[chosen["Id"]]
+    del raw
     pipeline.load_bundle()  # load models once, before timing anything
 
     phone = []
