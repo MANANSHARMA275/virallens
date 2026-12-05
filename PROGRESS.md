@@ -204,3 +204,10 @@ Numbered in the order they happened. *Learning* = the lesson to remember.
     helper in ~/.docker/config.json -> installed docker-compose and buildx with Homebrew and used a project-only
     Docker config (logs/docker_env.sh) instead of editing the user's. *Learning:* check `docker info` and
     `docker compose version` first; keep tool fixes local to the project.
+28. CI red after Manan's push (5 Dec): pytest exited with code 2 (collection error). CI installs only the serving
+    and dev packages; `test_serving_fast.py` imported `conformal_offset` from `models/final.py`, which pulls in
+    MLflow, and a guard test imported the training scripts. On the Mac everything is installed, so it passed.
+    -> `conformal_offset` moved to `models/evaluate.py`; the guard checks training scripts only where MLflow
+    exists. Reproduced and verified in a fresh clone with CI's exact install
+    (`uv sync --frozen --no-default-groups --group dev`). *Learning:* run CI's exact install locally before
+    pushing; a full local environment hides missing-dependency bugs (same lesson as the Docker MLflow bug).

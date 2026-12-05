@@ -278,9 +278,11 @@ def test_similar_excludes_the_query_and_sorts_by_similarity():
 def test_app_and_training_never_load_faiss():
     """The app (pipeline, API, worker) and the model scripts must never hold FAISS next to LightGBM."""
     run_isolated("""
-        import sys
+        import importlib.util, sys
         import virallens.serving.api, virallens.serving.worker, virallens.serving.pipeline
-        import virallens.models.final, virallens.models.text_model
+        # The training scripts need the research stack (MLflow); CI installs only the serving packages.
+        if importlib.util.find_spec("mlflow"):
+            import virallens.models.final, virallens.models.text_model
         assert "faiss" not in sys.modules, "faiss loaded next to LightGBM"
     """)
 
