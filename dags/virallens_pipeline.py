@@ -33,7 +33,7 @@ RUN = f"cd {ROOT} && env -u VIRTUAL_ENV {UV} run"
 
 default_args = {
     "owner": "virallens",
-    "retries": 2,                         # flaky steps (e.g. a slow disk) get two more tries
+    "retries": 2,  # flaky steps (e.g. a slow disk) get two more tries
     "retry_delay": timedelta(seconds=30),
 }
 
@@ -41,7 +41,7 @@ with DAG(
     dag_id="virallens_pipeline",
     description="Raw CSV -> Parquet -> Spark stats -> dbt warehouse -> feature tables",
     start_date=datetime(2026, 12, 1),
-    schedule=None,          # run on demand only: the raw data doesn't change by itself
+    schedule=None,  # run on demand only: the raw data doesn't change by itself
     catchup=False,
     default_args=default_args,
     tags=["virallens"],
@@ -50,7 +50,6 @@ with DAG(
     video_meta = BashOperator(task_id="video_meta", bash_command=f"{RUN} python -m virallens.data.video_meta")
     spark_stats = BashOperator(task_id="spark_stats", bash_command=f"{RUN} python spark_jobs/snapugc_stats.py")
     dbt_build = BashOperator(task_id="dbt_build", bash_command=f"{RUN} --directory warehouse dbt build")
-    build_features = BashOperator(task_id="build_features",
-                                  bash_command=f"{RUN} python -m virallens.features.tabular")
+    build_features = BashOperator(task_id="build_features", bash_command=f"{RUN} python -m virallens.features.tabular")
 
     [ingest, video_meta] >> spark_stats >> dbt_build >> build_features

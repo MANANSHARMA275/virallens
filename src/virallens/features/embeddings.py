@@ -39,8 +39,8 @@ ERRORS = FEATURES_DIR / "embeddings_errors.csv"
 CLIP_MODEL = "openai/clip-vit-base-patch32"
 WHISPER_MODEL = "mlx-community/whisper-base-mlx"
 HOOK_SECONDS = 3.0
-VIDEOS_PER_BATCH = 32   # 32 videos x 8 frames = 256 images per CLIP batch
-FRAME_WORKERS = 4       # parallel ffmpeg frame grabs (8 GB RAM: keep it small)
+VIDEOS_PER_BATCH = 32  # 32 videos x 8 frames = 256 images per CLIP batch
+FRAME_WORKERS = 4  # parallel ffmpeg frame grabs (8 GB RAM: keep it small)
 
 
 # ---------------------------------------------------------------------------
@@ -65,8 +65,24 @@ def grab_frame(path: Path, t: float):
     # so a late time can land after the last frame. Then try a bit earlier, and finally halfway.
     for when in (t, max(0.0, t - 1.0), max(0.0, t - 3.0), t / 2):
         # -ss before -i = fast seek to the nearest keyframe, then decode forward to the time.
-        cmd = ["ffmpeg", "-v", "error", "-ss", f"{when:.3f}", "-i", str(path), "-frames:v", "1",
-               "-vf", "scale='if(gt(iw,ih),-2,224)':'if(gt(iw,ih),224,-2)'", "-f", "image2pipe", "-vcodec", "png", "-"]
+        cmd = [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-ss",
+            f"{when:.3f}",
+            "-i",
+            str(path),
+            "-frames:v",
+            "1",
+            "-vf",
+            "scale='if(gt(iw,ih),-2,224)':'if(gt(iw,ih),224,-2)'",
+            "-f",
+            "image2pipe",
+            "-vcodec",
+            "png",
+            "-",
+        ]
         data = subprocess.run(cmd, capture_output=True, timeout=60, check=True).stdout
         if data:
             return Image.open(io.BytesIO(data)).convert("RGB")
@@ -84,9 +100,24 @@ def video_frames(path: Path):
 def duration_of(path: Path) -> float:
     """Length of the VIDEO track. A file's overall duration can be longer (one video here has 11.8 s of
     picture but 73.8 s of audio), and frames past the end of the picture don't exist."""
-    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                          "stream=duration:format=duration", "-of", "default=nw=1:nk=1", str(path)],
-                         capture_output=True, text=True, timeout=30, check=True).stdout
+    out = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=duration:format=duration",
+            "-of",
+            "default=nw=1:nk=1",
+            str(path),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    ).stdout
     values = [float(v) for v in out.split() if v not in ("", "N/A")]
     return values[0]  # stream duration comes first; the format duration is the fallback
 
@@ -135,12 +166,28 @@ def transcribe(path: str | Path) -> dict:
     import mlx_whisper
 
     # condition_on_previous_text=False: stops Whisper repeating itself on music or silence.
-    r = mlx_whisper.transcribe(str(path), path_or_hf_repo=WHISPER_MODEL, verbose=None,
-                               condition_on_previous_text=False)
+    r = mlx_whisper.transcribe(str(path), path_or_hf_repo=WHISPER_MODEL, verbose=None, condition_on_previous_text=False)
     segs = r.get("segments", [])
     # Keep only segments Whisper is fairly sure contain speech; music often yields made-up words.
     text = " ".join(s["text"].strip() for s in segs if s.get("no_speech_prob", 0) < 0.6).strip()
     return {"transcript": text, "language": r.get("language", "")}
+
+
+def speech_or_empty(path: str | Path) -> dict:
+    """Transcript, or an EMPTY one when there's no usable audio or Whisper fails.
+
+    Training (whisper_pass) and the app (serving.pipeline) both call this, so a video without sound is
+    filled the same way everywhere: empty transcript -> all-zero speech embedding, has_speech = 0.
+    "No audio" uses the same rule as audio_features: under half a second of decodable sound.
+    """
+    from virallens.features.audio import SR, load_audio
+
+    if len(load_audio(path)) < SR // 2:
+        return {"transcript": "", "language": "", "error": "no audio track"}
+    try:
+        return transcribe(path)
+    except Exception as e:
+        return {"transcript": "", "language": "", "error": f"{type(e).__name__}: {str(e)[:200]}"}
 
 
 # ---------------------------------------------------------------------------
@@ -160,7 +207,8 @@ def save(pass_name: str, df: pd.DataFrame) -> None:
 
 def log_error(video_id: str, stage: str, e: Exception) -> None:
     pd.DataFrame([{"Id": video_id, "stage": stage, "error": f"{type(e).__name__}: {str(e)[:200]}"}]).to_csv(
-        ERRORS, mode="a", header=not ERRORS.exists(), index=False)
+        ERRORS, mode="a", header=not ERRORS.exists(), index=False
+    )
 
 
 def load_pass(pass_name: str) -> pd.DataFrame:
@@ -173,7 +221,6 @@ def load_pass(pass_name: str) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 def clip_pass(files: list[Path]) -> None:
     import torch
-    from transformers import CLIPModel, CLIPProcessor
 
     # Read the finished Ids ONCE. Calling done() inside the list comprehension re-read every part file
     # for every video (4,500 x 142 reads) and stalled the start for over 10 minutes.
@@ -185,12 +232,12 @@ def clip_pass(files: list[Path]) -> None:
     model, proc, dev = load_clip()
     start = time.time()
     for b in range(0, len(todo), VIDEOS_PER_BATCH):
-        batch, images, owners = todo[b: b + VIDEOS_PER_BATCH], [], []
+        batch, images, owners = todo[b : b + VIDEOS_PER_BATCH], [], []
         # Decoding frames is the slow part (9 ffmpeg/ffprobe calls per video), and it runs in separate
         # ffmpeg processes, so 4 threads give real parallelism. pool.map keeps the videos in order.
         with ThreadPoolExecutor(max_workers=FRAME_WORKERS) as pool:
             results = list(pool.map(video_frames, batch))
-        for f, frames in zip(batch, results):
+        for f, frames in zip(batch, results, strict=True):
             if isinstance(frames, Exception):  # unreadable video: log it, skip it
                 log_error(f.stem, "clip", frames)
             else:
@@ -200,14 +247,19 @@ def clip_pass(files: list[Path]) -> None:
             continue
         clip_all, clip_hook = clip_vectors(images, len(owners), model, proc, dev)
         d = clip_all.shape[1]
-        df = pd.DataFrame(np.hstack([clip_all, clip_hook]).astype(np.float32),
-                          columns=[f"clip_all_{i}" for i in range(d)] + [f"clip_hook_{i}" for i in range(d)])
+        df = pd.DataFrame(
+            np.hstack([clip_all, clip_hook]).astype(np.float32),
+            columns=[f"clip_all_{i}" for i in range(d)] + [f"clip_hook_{i}" for i in range(d)],
+        )
         df.insert(0, "Id", owners)
         save("clip", df)
         n = min(b + VIDEOS_PER_BATCH, len(todo))
         if (b // VIDEOS_PER_BATCH) % 10 == 0 or n == len(todo):
             rate = n / (time.time() - start)
-            print(f"  [clip] {n}/{len(todo)}  {rate:.1f} videos/s  ~{(len(todo) - n) / rate / 60:.0f} min left", flush=True)
+            print(
+                f"  [clip] {n}/{len(todo)}  {rate:.1f} videos/s  ~{(len(todo) - n) / rate / 60:.0f} min left",
+                flush=True,
+            )
     del model
     gc.collect()
     if dev == "mps":
@@ -223,18 +275,18 @@ def whisper_pass(files: list[Path]) -> None:
     print(f"[whisper] to do: {len(todo)}", flush=True)
     rows, start = [], time.time()
     for i, f in enumerate(todo, 1):
-        try:
-            rows.append({"Id": f.stem, **transcribe(f)})
-        except Exception as e:
-            # Videos without an audio track land here; that's expected, record an empty transcript.
-            rows.append({"Id": f.stem, "transcript": "", "language": ""})
-            log_error(f.stem, "whisper", e)
+        r = speech_or_empty(f)  # never raises: no audio or a Whisper error -> empty transcript
+        if "error" in r:
+            log_error(f.stem, "whisper", RuntimeError(r.pop("error")))
+        rows.append({"Id": f.stem, **r})
         if len(rows) >= 100 or i == len(todo):
             save("whisper", pd.DataFrame(rows))
             rows = []
             rate = i / (time.time() - start)
-            print(f"  [whisper] {i}/{len(todo)}  {rate:.2f} videos/s  ~{(len(todo) - i) / rate / 60:.0f} min left",
-                  flush=True)
+            print(
+                f"  [whisper] {i}/{len(todo)}  {rate:.2f} videos/s  ~{(len(todo) - i) / rate / 60:.0f} min left",
+                flush=True,
+            )
     gc.collect()
 
 
@@ -253,8 +305,10 @@ def combine() -> None:
     asr["has_speech"] = (tr["transcript"].fillna("").str.len() > 0).astype("int8").to_numpy()
     table = clip.merge(asr, on="Id", how="left")
     table.to_parquet(OUT, index=False)
-    print(f"embeddings: {len(table):,} videos | clip dims {sum(c.startswith('clip_all_') for c in table)} x2 | "
-          f"asr dims {sum(c.startswith('asr_') for c in table)} | with speech {table['has_speech'].mean():.1%}")
+    print(
+        f"embeddings: {len(table):,} videos | clip dims {sum(c.startswith('clip_all_') for c in table)} x2 | "
+        f"asr dims {sum(c.startswith('asr_') for c in table)} | with speech {table['has_speech'].mean():.1%}"
+    )
 
 
 def main(limit: int | None = None) -> None:

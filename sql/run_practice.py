@@ -1,7 +1,7 @@
 """Run the SQL practice solutions against the warehouse (read-only).
 
-    uv run python sql/run_practice.py        # run all 30, report row counts and errors
-    uv run python sql/run_practice.py 7      # run solution 7 and show its result
+uv run python sql/run_practice.py        # run all 30, report row counts and errors
+uv run python sql/run_practice.py 7      # run solution 7 and show its result
 """
 
 import re
@@ -18,7 +18,7 @@ SOLUTIONS = ROOT / "sql" / "practice_solutions.sql"
 def load_queries() -> dict[int, str]:
     # Split the file on the "-- Qnn" marker lines; each piece is one query.
     parts = re.split(r"^-- Q(\d+)\s*$", SOLUTIONS.read_text(), flags=re.M)
-    return {int(num): body.strip() for num, body in zip(parts[1::2], parts[2::2])}
+    return {int(num): body.strip() for num, body in zip(parts[1::2], parts[2::2], strict=True)}
 
 
 def main() -> None:

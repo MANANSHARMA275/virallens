@@ -25,13 +25,17 @@ from virallens.serving.schemas import AnalyzeForm, CompareForm, ErrorResponse, H
 from virallens.serving.settings import settings
 from virallens.serving.uploads import UploadError, accept
 
-app = FastAPI(title="ViralLens API", version="1.0.0",
-              description="Predicts the hook score of a short video. Research demo, trained on Snapchat Spotlight "
-                          "videos (SnapUGC); not a guarantee and not per-platform.")
+app = FastAPI(
+    title="ViralLens API",
+    version="1.0.0",
+    description="Predicts the hook score of a short video. Research demo, trained on Snapchat Spotlight "
+    "videos (SnapUGC); not a guarantee and not per-platform.",
+)
 
 # CORS: browsers only let the web page at these origins call this API.
-app.add_middleware(CORSMiddleware, allow_origins=settings.web_origins, allow_methods=["GET", "POST"],
-                   allow_headers=["*"])
+app.add_middleware(
+    CORSMiddleware, allow_origins=settings.web_origins, allow_methods=["GET", "POST"], allow_headers=["*"]
+)
 
 ERRORS = {413: {"model": ErrorResponse}, 415: {"model": ErrorResponse}, 422: {"model": ErrorResponse}}
 
@@ -65,8 +69,10 @@ def health() -> Health:
 
 
 @app.post("/analyze", response_model=JobCreated, status_code=202, responses=ERRORS)
-def analyze(video: Annotated[UploadFile, File(description=".mp4 or .mov, at most 100 MB, 5-90 s")],
-            form: Annotated[AnalyzeForm, Form()]) -> JobCreated:
+def analyze(
+    video: Annotated[UploadFile, File(description=".mp4 or .mov, at most 100 MB, 5-90 s")],
+    form: Annotated[AnalyzeForm, Form()],
+) -> JobCreated:
     from virallens.serving.worker import analyze_task
 
     path = _accept(video)
@@ -76,9 +82,11 @@ def analyze(video: Annotated[UploadFile, File(description=".mp4 or .mov, at most
 
 
 @app.post("/compare", response_model=JobCreated, status_code=202, responses=ERRORS)
-def compare(video_a: Annotated[UploadFile, File(description="Edit A")],
-            video_b: Annotated[UploadFile, File(description="Edit B")],
-            form: Annotated[CompareForm, Form()]) -> JobCreated:
+def compare(
+    video_a: Annotated[UploadFile, File(description="Edit A")],
+    video_b: Annotated[UploadFile, File(description="Edit B")],
+    form: Annotated[CompareForm, Form()],
+) -> JobCreated:
     from virallens.serving.worker import compare_task
 
     path_a = _accept(video_a)
@@ -88,8 +96,15 @@ def compare(video_a: Annotated[UploadFile, File(description="Edit A")],
         path_a.unlink(missing_ok=True)  # don't leave edit A behind when edit B is rejected
         raise
     job_id = db.create_job("compare")
-    compare_task.delay(job_id, str(path_a), str(path_b), _blank(form.title_a), _blank(form.description_a),
-                       _blank(form.title_b), _blank(form.description_b))
+    compare_task.delay(
+        job_id,
+        str(path_a),
+        str(path_b),
+        _blank(form.title_a),
+        _blank(form.description_a),
+        _blank(form.title_b),
+        _blank(form.description_b),
+    )
     return JobCreated(job_id=job_id)
 
 
@@ -98,8 +113,15 @@ def job(job_id: str) -> JobResponse:
     j = db.get_job(job_id)
     if j is None:
         raise HTTPException(404, "No job with this id.")
-    return JobResponse(job_id=j.id, type=j.type, status=j.status, created_at=j.created_at,
-                       finished_at=j.finished_at, result=j.result, error=j.error)
+    return JobResponse(
+        job_id=j.id,
+        type=j.type,
+        status=j.status,
+        created_at=j.created_at,
+        finished_at=j.finished_at,
+        result=j.result,
+        error=j.error,
+    )
 
 
 def _blank(text: str | None) -> str | None:

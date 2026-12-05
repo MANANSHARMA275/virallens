@@ -28,8 +28,11 @@ class UploadError(Exception):
 def check_type(filename: str | None, content_type: str | None) -> str:
     ext = Path(filename or "").suffix.lower()
     if ext not in ALLOWED_EXTENSIONS or content_type not in ALLOWED_TYPES:
-        raise UploadError(415, f"Please upload an .mp4 or .mov video (got '{ext or 'no extension'}'"
-                               f"{f', {content_type}' if content_type else ''}).")
+        raise UploadError(
+            415,
+            f"Please upload an .mp4 or .mov video (got '{ext or 'no extension'}'"
+            f"{f', {content_type}' if content_type else ''}).",
+        )
     return ext
 
 
@@ -56,8 +59,18 @@ def save_limited(src, ext: str, max_bytes: int | None = None) -> Path:
 
 def video_duration(path: Path) -> float:
     """Duration in seconds of the file's video stream; raises UploadError if it isn't a readable video."""
-    cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-           "stream=codec_type,duration:format=duration", "-of", "json", str(path)]
+    cmd = [
+        "ffprobe",
+        "-v",
+        "error",
+        "-select_streams",
+        "v:0",
+        "-show_entries",
+        "stream=codec_type,duration:format=duration",
+        "-of",
+        "json",
+        str(path),
+    ]
     try:
         info = json.loads(subprocess.run(cmd, capture_output=True, text=True, timeout=30, check=True).stdout)
         if not info.get("streams"):
@@ -71,8 +84,11 @@ def video_duration(path: Path) -> float:
 def check_length(path: Path) -> float:
     d = video_duration(path)
     if not settings.min_seconds <= d <= settings.max_seconds:
-        raise UploadError(422, f"The video is {d:.1f} s long; please upload one between "
-                               f"{settings.min_seconds:.0f} and {settings.max_seconds:.0f} seconds.")
+        raise UploadError(
+            422,
+            f"The video is {d:.1f} s long; please upload one between "
+            f"{settings.min_seconds:.0f} and {settings.max_seconds:.0f} seconds.",
+        )
     return d
 
 

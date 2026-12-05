@@ -9,8 +9,8 @@ The API creates the row; the worker fills in status, result or error.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
-from functools import lru_cache
+from datetime import UTC, datetime
+from functools import cache
 
 from sqlalchemy import JSON, DateTime, String, Text, create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
@@ -23,7 +23,7 @@ class Base(DeclarativeBase):
 
 
 def now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class Job(Base):
@@ -38,7 +38,7 @@ class Job(Base):
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
-@lru_cache(maxsize=None)
+@cache
 def _session_factory(url: str):
     # pool_pre_ping: test each pooled connection before use, so a restarted Postgres doesn't break us.
     engine = create_engine(url, pool_pre_ping=True)

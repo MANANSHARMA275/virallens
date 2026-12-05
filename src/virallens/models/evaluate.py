@@ -1,8 +1,8 @@
 """Scoring: SROCC (main), PLCC and MAE, with bootstrap confidence intervals.
 
-    from virallens.models.evaluate import evaluate, evaluate_with_ci
-    evaluate(y_true, y_pred)          -> {"srocc": ..., "plcc": ..., "mae": ...}
-    evaluate_with_ci(y_true, y_pred)  -> the same, plus 95% intervals, e.g. "srocc_lo", "srocc_hi"
+from virallens.models.evaluate import evaluate, evaluate_with_ci
+evaluate(y_true, y_pred)          -> {"srocc": ..., "plcc": ..., "mae": ...}
+evaluate_with_ci(y_true, y_pred)  -> the same, plus 95% intervals, e.g. "srocc_lo", "srocc_hi"
 """
 
 from __future__ import annotations

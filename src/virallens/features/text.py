@@ -42,8 +42,14 @@ def fit_tfidf(train_text: pd.Series, max_features: int = 20_000, min_df: int = 5
     """
     from sklearn.feature_extraction.text import TfidfVectorizer
 
-    vec = TfidfVectorizer(max_features=max_features, min_df=min_df, ngram_range=(1, 2),
-                          sublinear_tf=True, lowercase=True, dtype=np.float32)
+    vec = TfidfVectorizer(
+        max_features=max_features,
+        min_df=min_df,
+        ngram_range=(1, 2),
+        sublinear_tf=True,
+        lowercase=True,
+        dtype=np.float32,
+    )
     vec.fit(train_text)
     return vec
 
@@ -74,8 +80,13 @@ def embed(texts: list[str], batch_size: int = BATCH, model=None) -> np.ndarray:
     idx = [i for i, t in enumerate(texts) if t]
     # normalize_embeddings=True: every vector has length 1, so dot product = cosine similarity.
     if idx:  # all-empty input: nothing to encode, everything stays zero
-        vecs = model.encode([texts[i] for i in idx], batch_size=batch_size, normalize_embeddings=True,
-                            show_progress_bar=False, convert_to_numpy=True)
+        vecs = model.encode(
+            [texts[i] for i in idx],
+            batch_size=batch_size,
+            normalize_embeddings=True,
+            show_progress_bar=False,
+            convert_to_numpy=True,
+        )
         out[idx] = vecs.astype(np.float32)
     if owns_model:
         del model
@@ -85,8 +96,13 @@ def embed(texts: list[str], batch_size: int = BATCH, model=None) -> np.ndarray:
 
 def main() -> None:
     cols = ["Id", "Title", "Description"]
-    df = pd.concat([pd.read_parquet(PARQUET / "train.parquet", columns=cols),
-                    pd.read_parquet(PARQUET / "val.parquet", columns=cols)], ignore_index=True)
+    df = pd.concat(
+        [
+            pd.read_parquet(PARQUET / "train.parquet", columns=cols),
+            pd.read_parquet(PARQUET / "val.parquet", columns=cols),
+        ],
+        ignore_index=True,
+    )
     texts = combined_text(df["Title"], df["Description"]).tolist()
     start = time.time()
     vecs = embed(texts)
@@ -95,8 +111,10 @@ def main() -> None:
     emb["has_text"] = np.array([bool(t) for t in texts], dtype="int8")
     OUT.parent.mkdir(parents=True, exist_ok=True)
     emb.to_parquet(OUT, index=False)
-    print(f"embedded {emb['has_text'].sum():,} non-empty texts of {len(emb):,} on {device()} "
-          f"in {time.time() - start:.0f} s -> {OUT.relative_to(ROOT)}")
+    print(
+        f"embedded {emb['has_text'].sum():,} non-empty texts of {len(emb):,} on {device()} "
+        f"in {time.time() - start:.0f} s -> {OUT.relative_to(ROOT)}"
+    )
 
 
 if __name__ == "__main__":

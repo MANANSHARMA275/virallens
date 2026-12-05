@@ -321,8 +321,11 @@ def _record(result: dict, source: str, counts: dict, start: float) -> None:
     done = counts["ok"] + counts["failed"]
     if done % 250 == 0:
         mins = (time.time() - start) / 60
-        print(f"  progress: {done} done ({counts['ok']} ok, {counts['failed']} failed), "
-              f"{mins:.1f} min, free disk {free_gb():.1f} GB", flush=True)
+        print(
+            f"  progress: {done} done ({counts['ok']} ok, {counts['failed']} failed), "
+            f"{mins:.1f} min, free disk {free_gb():.1f} GB",
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

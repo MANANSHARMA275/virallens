@@ -16,9 +16,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 FEAT = ROOT / "data" / "features"
-needs_data = pytest.mark.skipif(not (FEAT / "subset_matrix.parquet").exists()
-                                or not (ROOT / "models" / "serving" / "meta.json").exists(),
-                                reason="needs data/features and models/serving (run the training first)")
+needs_data = pytest.mark.skipif(
+    not (FEAT / "subset_matrix.parquet").exists() or not (ROOT / "models" / "serving" / "meta.json").exists(),
+    reason="needs data/features and models/serving (run the training first)",
+)
 
 
 @pytest.fixture(scope="module")
@@ -46,8 +47,9 @@ def served(known):
     from virallens.serving import pipeline
 
     bundle = pipeline.load_bundle()
-    feats = pipeline.extract_features(known["path"], known["title"], known["description"],
-                                      uses_speech=bundle.meta["uses_speech"])
+    feats = pipeline.extract_features(
+        known["path"], known["title"], known["description"], uses_speech=bundle.meta["uses_speech"]
+    )
     return feats, pipeline.model_row(feats, bundle), bundle
 
 

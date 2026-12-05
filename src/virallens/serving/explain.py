@@ -56,8 +56,15 @@ def build_input(result: dict) -> dict:
         "range_high": result["range"]["high"],
         "range_level_percent": result["range"]["level"],
         "hook_seconds": HOOK_SECONDS,
-        "reasons": [{"label": r["label"], "value": r["value"], "effect_points": r["effect_points"],
-                     "direction": "raises" if r["direction"] == "up" else "lowers"} for r in result["reasons"]],
+        "reasons": [
+            {
+                "label": r["label"],
+                "value": r["value"],
+                "effect_points": r["effect_points"],
+                "direction": "raises" if r["direction"] == "up" else "lowers",
+            }
+            for r in result["reasons"]
+        ],
         "video": result["video"],
         "similar_videos": {
             "count": len(sim),
@@ -133,17 +140,22 @@ def template_tips(inp: dict) -> list[str]:
     tips = []
     for r in down[:2]:
         val = f" ({r['value']})" if r["value"] else ""
-        advice = ADVICE.get(r["label"], f"look again at this part of the opening")
-        tips.append(f"{r['label']}{val} lowers your predicted hook by about {abs(r['effect_points'])} points: "
-                    f"{advice}.")
+        advice = ADVICE.get(r["label"], "look again at this part of the opening")
+        tips.append(
+            f"{r['label']}{val} lowers your predicted hook by about {abs(r['effect_points'])} points: {advice}."
+        )
     if up:
         r = up[0]
         val = f" ({r['value']})" if r["value"] else ""
-        tips.append(f"Keep {r['label'][0].lower() + r['label'][1:]}{val}: it raises your predicted hook by about "
-                    f"{r['effect_points']} points.")
+        tips.append(
+            f"Keep {r['label'][0].lower() + r['label'][1:]}{val}: it raises your predicted hook by about "
+            f"{r['effect_points']} points."
+        )
     if len(tips) < 3:
-        tips.append(f"Your 80% range is {inp['range_low']} to {inp['range_high']}, so the model is unsure: "
-                    f"try two openings with Compare before posting.")
+        tips.append(
+            f"Your 80% range is {inp['range_low']} to {inp['range_high']}, so the model is unsure: "
+            f"try two openings with Compare before posting."
+        )
     if len(tips) < 3:
         tips.append(f"Most viewers decide in the first {inp['hook_seconds']} seconds, so put your best moment there.")
     return tips[:3]
@@ -152,18 +164,27 @@ def template_tips(inp: dict) -> list[str]:
 # ---------------------------------------------------------------------------
 # LLM providers
 # ---------------------------------------------------------------------------
-SYSTEM = ("You coach short-video creators. You get a JSON analysis of one video's opening (its 'hook'). "
-          "Write exactly 3 tips, each ONE short sentence in simple English, each tied to a specific reason or "
-          "stat from the JSON. Use only numbers that appear in the JSON; never invent numbers, studies or "
-          "platform facts. The score is for Snapchat Spotlight-style videos; don't mention other platforms. "
-          'Answer only with JSON: {"tips": ["...", "...", "..."]}')
+SYSTEM = (
+    "You coach short-video creators. You get a JSON analysis of one video's opening (its 'hook'). "
+    "Write exactly 3 tips, each ONE short sentence in simple English, each tied to a specific reason or "
+    "stat from the JSON. Use only numbers that appear in the JSON; never invent numbers, studies or "
+    "platform facts. The score is for Snapchat Spotlight-style videos; don't mention other platforms. "
+    'Answer only with JSON: {"tips": ["...", "...", "..."]}'
+)
 
 
 def _ollama(inp: dict) -> tuple[str, str]:
-    r = httpx.post(f"{settings.ollama_url}/api/chat", timeout=settings.llm_timeout_s, json={
-        "model": settings.ollama_model, "stream": False, "format": "json",
-        "options": {"temperature": 0.2},
-        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": json.dumps(inp)}]})
+    r = httpx.post(
+        f"{settings.ollama_url}/api/chat",
+        timeout=settings.llm_timeout_s,
+        json={
+            "model": settings.ollama_model,
+            "stream": False,
+            "format": "json",
+            "options": {"temperature": 0.2},
+            "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": json.dumps(inp)}],
+        },
+    )
     r.raise_for_status()
     return r.json()["message"]["content"], f"llm:ollama/{settings.ollama_model}"
 
@@ -171,11 +192,16 @@ def _ollama(inp: dict) -> tuple[str, str]:
 def _api(inp: dict) -> tuple[str, str]:
     if not (settings.llm_api_url and settings.llm_api_key and settings.llm_api_model):
         raise RuntimeError("LLM_API_URL, LLM_API_KEY and LLM_API_MODEL must all be set")
-    r = httpx.post(f"{settings.llm_api_url.rstrip('/')}/chat/completions", timeout=settings.llm_timeout_s,
-                   headers={"Authorization": f"Bearer {settings.llm_api_key}"},
-                   json={"model": settings.llm_api_model, "temperature": 0.2,
-                         "messages": [{"role": "system", "content": SYSTEM},
-                                      {"role": "user", "content": json.dumps(inp)}]})
+    r = httpx.post(
+        f"{settings.llm_api_url.rstrip('/')}/chat/completions",
+        timeout=settings.llm_timeout_s,
+        headers={"Authorization": f"Bearer {settings.llm_api_key}"},
+        json={
+            "model": settings.llm_api_model,
+            "temperature": 0.2,
+            "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": json.dumps(inp)}],
+        },
+    )
     r.raise_for_status()
     return r.json()["choices"][0]["message"]["content"], f"llm:api/{settings.llm_api_model}"
 
@@ -188,7 +214,7 @@ def parse_tips(text: str) -> list[str]:
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end < start:
         raise ValueError("no JSON object in the answer")
-    return LLMTips.model_validate_json(text[start:end + 1]).tips
+    return LLMTips.model_validate_json(text[start : end + 1]).tips
 
 
 def make_tips(result: dict, provider: str | None = None) -> dict:

@@ -27,12 +27,12 @@ log = logging.getLogger(__name__)
 
 celery_app = Celery("virallens", broker=settings.redis_url)
 celery_app.conf.update(
-    task_always_eager=settings.celery_eager,   # tests: run the task inline, no Redis needed
+    task_always_eager=settings.celery_eager,  # tests: run the task inline, no Redis needed
     task_serializer="json",
     accept_content=["json"],
-    task_acks_late=True,            # a task is removed from the queue only after it finished
-    worker_prefetch_multiplier=1,   # take one job at a time (they're slow and memory-heavy)
-    task_ignore_result=True,        # results go to Postgres ourselves, not to Celery's result store
+    task_acks_late=True,  # a task is removed from the queue only after it finished
+    worker_prefetch_multiplier=1,  # take one job at a time (they're slow and memory-heavy)
+    task_ignore_result=True,  # results go to Postgres ourselves, not to Celery's result store
     broker_connection_retry_on_startup=True,
 )
 
@@ -80,8 +80,15 @@ def analyze_task(job_id: str, path: str, title: str | None = None, description: 
 
 
 @celery_app.task(name="compare")
-def compare_task(job_id: str, path_a: str, path_b: str, title_a: str | None = None, description_a: str | None = None,
-                 title_b: str | None = None, description_b: str | None = None) -> None:
+def compare_task(
+    job_id: str,
+    path_a: str,
+    path_b: str,
+    title_a: str | None = None,
+    description_a: str | None = None,
+    title_b: str | None = None,
+    description_b: str | None = None,
+) -> None:
     from virallens.serving.pipeline import analyze_video, compare_results, public
 
     def work():

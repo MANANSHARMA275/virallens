@@ -27,7 +27,7 @@ import json
 import math
 import pickle
 import shutil
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -42,7 +42,7 @@ RESULTS = ROOT / "results"
 BUNDLE = ROOT / "models" / "serving"
 FUSION_PREDS = RESULTS / "fusion_preds.parquet"
 FUSION_MODEL = ROOT / "models" / "fusion.pt"
-LEVEL = 0.80          # the range should contain the true score for 80% of videos
+LEVEL = 0.80  # the range should contain the true score for 80% of videos
 CHOICE_MARGIN = 0.01  # another model must beat LightGBM's val SROCC by more than this to replace it
 
 
@@ -63,8 +63,12 @@ def coverage_ci(y, lo, hi, seed: int = 42) -> dict:
     inside = (y >= lo) & (y <= hi)
     rng = np.random.default_rng(seed)
     boots = [inside[rng.integers(0, len(y), len(y))].mean() for _ in range(1000)]
-    return {"coverage": float(inside.mean()), "coverage_lo": float(np.percentile(boots, 2.5)),
-            "coverage_hi": float(np.percentile(boots, 97.5)), "mean_width": float(np.mean(hi - lo))}
+    return {
+        "coverage": float(inside.mean()),
+        "coverage_lo": float(np.percentile(boots, 2.5)),
+        "coverage_hi": float(np.percentile(boots, 97.5)),
+        "mean_width": float(np.mean(hi - lo)),
+    }
 
 
 def similar_stats(df: pd.DataFrame) -> tuple[np.ndarray, pd.DataFrame]:
@@ -74,12 +78,14 @@ def similar_stats(df: pd.DataFrame) -> tuple[np.ndarray, pd.DataFrame]:
     s = s.merge(train, on="Id")
     vecs = np.ascontiguousarray(s[[c for c in s.columns if c.startswith("clip_all_")]].to_numpy(np.float32))
     vecs /= np.linalg.norm(vecs, axis=1, keepdims=True)
-    stats = pd.DataFrame({
-        "hook_decile": s["ecr_decile"].astype(int) + 1,  # 1 = weakest tenth of hooks, 10 = strongest
-        "duration_s": s["duration_s"].round(1),
-        "cuts_first3s": s["cuts_first3s"].astype(int),
-        "has_audio": s["has_audio"].astype(int),
-    })  # deliberately no Id: the app must never point at other people's videos
+    stats = pd.DataFrame(
+        {
+            "hook_decile": s["ecr_decile"].astype(int) + 1,  # 1 = weakest tenth of hooks, 10 = strongest
+            "duration_s": s["duration_s"].round(1),
+            "cuts_first3s": s["cuts_first3s"].astype(int),
+            "has_audio": s["has_audio"].astype(int),
+        }
+    )  # deliberately no Id: the app must never point at other people's videos
     return vecs, stats
 
 
@@ -98,7 +104,8 @@ def main(group: str) -> None:
     q_models, q_pred = {}, {}
     for alpha in (0.1, 0.9):
         q_models[alpha], _, q_pred[alpha] = fit_predict(
-            X, cols, {**PARAMS, "objective": "quantile", "alpha": alpha, "metric": "quantile"})
+            X, cols, {**PARAMS, "objective": "quantile", "alpha": alpha, "metric": "quantile"}
+        )
     y = {s: parts[s]["ECR"].to_numpy() for s in ("val", "test")}
 
     def raw_range(split):
@@ -110,8 +117,11 @@ def main(group: str) -> None:
     lo_t, hi_t = raw_range("test")
     before = coverage_ci(y["test"], lo_t, hi_t)
     after = coverage_ci(y["test"], np.clip(lo_t - offset, 0, 1), np.clip(hi_t + offset, 0, 1))
-    print(f"80% range on test: raw {before['coverage']:.3f} -> calibrated {after['coverage']:.3f} "
-          f"[{after['coverage_lo']:.3f}, {after['coverage_hi']:.3f}], offset {offset:+.3f}, width {after['mean_width']:.2f}")
+    print(
+        f"80% range on test: raw {before['coverage']:.3f} -> calibrated {after['coverage']:.3f} "
+        f"[{after['coverage_lo']:.3f}, {after['coverage_hi']:.3f}], "
+        f"offset {offset:+.3f}, width {after['mean_width']:.2f}"
+    )
 
     # 4. LightGBM vs fusion vs average, video by video on the same rows
     rows = {}
@@ -124,8 +134,10 @@ def main(group: str) -> None:
             lgb_preds[s]["average"] = (lgb_preds[s]["lgbm"] + lgb_preds[s]["fusion"]) / 2
         lgb_preds[s]["ECR"] = parts[s]["ECR"].to_numpy()
     for name in ["lgbm"] + (["fusion", "average"] if has_fusion else []):
-        rows[name] = {"val": evaluate(lgb_preds["val"]["ECR"], lgb_preds["val"][name]),
-                      "test": evaluate_with_ci(lgb_preds["test"]["ECR"], lgb_preds["test"][name])}
+        rows[name] = {
+            "val": evaluate(lgb_preds["val"]["ECR"], lgb_preds["val"][name]),
+            "test": evaluate_with_ci(lgb_preds["test"]["ECR"], lgb_preds["test"][name]),
+        }
 
     # 5. the choice
     best = max(rows, key=lambda k: rows[k]["val"]["srocc"])
@@ -136,7 +148,8 @@ def main(group: str) -> None:
     n_test = len(parts["test"])
     lines = [
         "# Final comparison: the video subset\n",
-        f"Same splits for every model: {len(parts['train']):,} train / {len(parts['val']):,} val / {n_test:,} test videos "
+        f"Same splits for every model: {len(parts['train']):,} train / {len(parts['val']):,} val / "
+        f"{n_test:,} test videos "
         "(the downloaded videos that have every feature). Chosen on validation; test scored once. "
         "Brackets are 95% bootstrap intervals.\n",
         "| Model | Val SROCC | Test SROCC [95% CI] | Test PLCC [95% CI] | Test MAE [95% CI] |",
@@ -144,8 +157,10 @@ def main(group: str) -> None:
     ]
     for k, r in rows.items():
         bold = "**" if k == choice else ""
-        lines.append(f"| {bold}{names[k]}{bold} | {r['val']['srocc']:.3f} | {bold}{fmt(r['test'])}{bold} | "
-                     f"{fmt(r['test'], 'plcc')} | {fmt(r['test'], 'mae')} |")
+        lines.append(
+            f"| {bold}{names[k]}{bold} | {r['val']['srocc']:.3f} | {bold}{fmt(r['test'])}{bold} | "
+            f"{fmt(r['test'], 'plcc')} | {fmt(r['test'], 'mae')} |"
+        )
     lines += [
         "",
         f"**Chosen for the app: {names[choice]}.** Rule: best validation SROCC, but LightGBM stays unless another "
@@ -174,15 +189,22 @@ def main(group: str) -> None:
     faiss.write_index(index, str(BUNDLE / "similar.faiss"))
     stats.to_parquet(BUNDLE / "similar_stats.parquet", index=False)
     meta = {
-        "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "group": group, "columns": cols, "choice": choice,
-        "tabular": SERVING_FEATURES, "handcrafted": HANDCRAFTED,
+        "created": datetime.now(UTC).isoformat(timespec="seconds"),
+        "group": group,
+        "columns": cols,
+        "choice": choice,
+        "tabular": SERVING_FEATURES,
+        "handcrafted": HANDCRAFTED,
         "uses_speech": any(c.startswith("speech_") or c == "has_speech" for c in cols),
-        "conformal_offset": offset, "level": LEVEL,
+        "conformal_offset": offset,
+        "level": LEVEL,
         "n_videos": {s: int(len(parts[s])) for s in ("train", "val", "test")},
-        "metrics": {k: {"val_srocc": r["val"]["srocc"], **{f"test_{m}": v for m, v in r["test"].items()}}
-                    for k, r in rows.items()},
-        "range_test": after, "range_test_raw": before,
+        "metrics": {
+            k: {"val_srocc": r["val"]["srocc"], **{f"test_{m}": v for m, v in r["test"].items()}}
+            for k, r in rows.items()
+        },
+        "range_test": after,
+        "range_test_raw": before,
         "similar_videos": int(index.ntotal),
     }
     (BUNDLE / "meta.json").write_text(json.dumps(meta, indent=2))

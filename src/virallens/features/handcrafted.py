@@ -40,8 +40,11 @@ def one(path: str) -> dict:
     try:
         return {"Id": video_id, **video_features(path), **audio_features(path)}
     except Exception as e:
-        return {"Id": video_id, "error": f"{type(e).__name__}: {str(e)[:200]}",
-                "trace": traceback.format_exc(limit=2)[-300:]}
+        return {
+            "Id": video_id,
+            "error": f"{type(e).__name__}: {str(e)[:200]}",
+            "trace": traceback.format_exc(limit=2)[-300:],
+        }
 
 
 def done_ids() -> set[str]:
@@ -84,16 +87,21 @@ def main(limit: int | None = None) -> None:
                 save_part(buffer)
                 buffer = []
                 rate = n_done / (time.time() - start)
-                print(f"  {n_done}/{len(todo)} done, {n_err} errors, {rate:.1f} videos/s, "
-                      f"~{(len(todo) - n_done) / rate / 60:.0f} min left", flush=True)
+                print(
+                    f"  {n_done}/{len(todo)} done, {n_err} errors, {rate:.1f} videos/s, "
+                    f"~{(len(todo) - n_done) / rate / 60:.0f} min left",
+                    flush=True,
+                )
     if buffer:
         save_part(buffer)
 
     parts = [pd.read_parquet(p) for p in sorted(PARTS.glob("part_*.parquet"))]
     table = pd.concat(parts, ignore_index=True).drop_duplicates("Id").sort_values("Id")
     table.to_parquet(OUT, index=False)
-    print(f"handcrafted features: {len(table):,} videos, {table.shape[1] - 1} features, "
-          f"{n_err} errors this run, {time.time() - start:.0f} s -> {OUT.relative_to(ROOT)}")
+    print(
+        f"handcrafted features: {len(table):,} videos, {table.shape[1] - 1} features, "
+        f"{n_err} errors this run, {time.time() - start:.0f} s -> {OUT.relative_to(ROOT)}"
+    )
 
 
 if __name__ == "__main__":
