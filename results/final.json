@@ -1,0 +1,358 @@
+{
+  "created": "2026-12-05T10:09:00+00:00",
+  "git": "59d1e4a",
+  "n_videos": {
+    "train": 3136,
+    "val": 683,
+    "test": 680
+  },
+  "ablation": {
+    "A": {
+      "label": "Always 0.5",
+      "val": {
+        "mae": 0.261428022641144
+      }
+    },
+    "B": {
+      "label": "Text only (title + description)",
+      "val": {
+        "srocc": 0.3889423805178511,
+        "plcc": 0.40633448844792874,
+        "mae": 0.2309904732097077,
+        "srocc_lo": 0.3205623331607511,
+        "srocc_hi": 0.4527129603367923,
+        "plcc_lo": 0.34316023263120404,
+        "plcc_hi": 0.469662476042727,
+        "mae_lo": 0.21966039062673176,
+        "mae_hi": 0.2421392247748032
+      }
+    },
+    "C": {
+      "label": "Hand-made video + audio",
+      "val": {
+        "srocc": 0.3807048692857875,
+        "plcc": 0.389130895871223,
+        "mae": 0.2335840108746522,
+        "srocc_lo": 0.3133508192965563,
+        "srocc_hi": 0.4474162805474996,
+        "plcc_lo": 0.32027059408254954,
+        "plcc_hi": 0.45603773335098297,
+        "mae_lo": 0.22280948173840937,
+        "mae_hi": 0.2452902667165633
+      },
+      "n_features": 18,
+      "settings": {
+        "num_leaves": 7,
+        "min_child_samples": 50
+      },
+      "trees": 323
+    },
+    "D": {
+      "label": "+ text score",
+      "val": {
+        "srocc": 0.486721466741465,
+        "plcc": 0.49182396153947544,
+        "mae": 0.21607784561296245,
+        "srocc_lo": 0.42438348915217666,
+        "srocc_hi": 0.5415010768414232,
+        "plcc_lo": 0.43040834212633533,
+        "plcc_hi": 0.5454647080212552,
+        "mae_lo": 0.20473204159334749,
+        "mae_hi": 0.22657667648744856
+      },
+      "n_features": 19,
+      "settings": {
+        "num_leaves": 15,
+        "min_child_samples": 50
+      },
+      "trees": 269
+    },
+    "E": {
+      "label": "+ CLIP (what it looks like)",
+      "val": {
+        "srocc": 0.5899593298722479,
+        "plcc": 0.5925871365833482,
+        "mae": 0.19472754323015998,
+        "srocc_lo": 0.5344134045993143,
+        "srocc_hi": 0.641885723816511,
+        "plcc_lo": 0.539489519792137,
+        "plcc_hi": 0.6418078873096059,
+        "mae_lo": 0.18417687723429424,
+        "mae_hi": 0.20558247498550022
+      },
+      "n_features": 51,
+      "settings": {
+        "num_leaves": 15,
+        "min_child_samples": 50
+      },
+      "trees": 336
+    },
+    "F": {
+      "label": "+ Whisper (what is said)",
+      "val": {
+        "srocc": 0.5978371686091637,
+        "plcc": 0.599965913482349,
+        "mae": 0.19602012497653604,
+        "srocc_lo": 0.5428723433131725,
+        "srocc_hi": 0.6470881084311249,
+        "plcc_lo": 0.5478462374501232,
+        "plcc_hi": 0.6479664538132462,
+        "mae_lo": 0.18595755195644215,
+        "mae_hi": 0.2066927912909774
+      },
+      "n_features": 84,
+      "settings": {
+        "num_leaves": 7,
+        "min_child_samples": 50
+      },
+      "trees": 684
+    },
+    "G": {
+      "label": "PyTorch fusion (all inputs)",
+      "val": {
+        "srocc": 0.5550203369470637,
+        "plcc": 0.5644343755067598,
+        "mae": 0.19967193778507394,
+        "srocc_lo": 0.4924668434202357,
+        "srocc_hi": 0.6063279778059967,
+        "plcc_lo": 0.5070253981934943,
+        "plcc_hi": 0.6146040027679205,
+        "mae_lo": 0.18892958325888798,
+        "mae_hi": 0.2115757806545166
+      },
+      "settings": {
+        "hidden": 64,
+        "dropout": 0.3,
+        "lr": 0.001
+      },
+      "tried": [
+        {
+          "hidden": 32,
+          "dropout": 0.3,
+          "lr": 0.001,
+          "val_srocc": 0.5495313404570339,
+          "best_epoch": 3
+        },
+        {
+          "hidden": 64,
+          "dropout": 0.3,
+          "lr": 0.001,
+          "val_srocc": 0.5550203369470637,
+          "best_epoch": 3
+        },
+        {
+          "hidden": 32,
+          "dropout": 0.5,
+          "lr": 0.001,
+          "val_srocc": 0.5426518469009307,
+          "best_epoch": 4
+        }
+      ]
+    }
+  },
+  "choice": "F",
+  "choice_label": "+ Whisper (what is said)",
+  "choice_why": "best validation Spearman",
+  "columns": [
+    "duration_s",
+    "is_vertical",
+    "cuts",
+    "cuts_per_min",
+    "cuts_first3s",
+    "seconds_to_first_cut",
+    "motion",
+    "motion_first3s",
+    "brightness_first3s",
+    "brightness",
+    "contrast_first3s",
+    "has_audio",
+    "loudness_db_first3s",
+    "loudness_db_rest",
+    "loudness_jump_db",
+    "silence_share",
+    "silence_share_first3s",
+    "tempo_bpm",
+    "text_score",
+    "clip_pc0",
+    "clip_pc1",
+    "clip_pc2",
+    "clip_pc3",
+    "clip_pc4",
+    "clip_pc5",
+    "clip_pc6",
+    "clip_pc7",
+    "clip_pc8",
+    "clip_pc9",
+    "clip_pc10",
+    "clip_pc11",
+    "clip_pc12",
+    "clip_pc13",
+    "clip_pc14",
+    "clip_pc15",
+    "clip_pc16",
+    "clip_pc17",
+    "clip_pc18",
+    "clip_pc19",
+    "clip_pc20",
+    "clip_pc21",
+    "clip_pc22",
+    "clip_pc23",
+    "clip_pc24",
+    "clip_pc25",
+    "clip_pc26",
+    "clip_pc27",
+    "clip_pc28",
+    "clip_pc29",
+    "clip_pc30",
+    "clip_pc31",
+    "speech_pc0",
+    "speech_pc1",
+    "speech_pc2",
+    "speech_pc3",
+    "speech_pc4",
+    "speech_pc5",
+    "speech_pc6",
+    "speech_pc7",
+    "speech_pc8",
+    "speech_pc9",
+    "speech_pc10",
+    "speech_pc11",
+    "speech_pc12",
+    "speech_pc13",
+    "speech_pc14",
+    "speech_pc15",
+    "speech_pc16",
+    "speech_pc17",
+    "speech_pc18",
+    "speech_pc19",
+    "speech_pc20",
+    "speech_pc21",
+    "speech_pc22",
+    "speech_pc23",
+    "speech_pc24",
+    "speech_pc25",
+    "speech_pc26",
+    "speech_pc27",
+    "speech_pc28",
+    "speech_pc29",
+    "speech_pc30",
+    "speech_pc31",
+    "has_speech"
+  ],
+  "settings": {
+    "num_leaves": 7,
+    "min_child_samples": 50
+  },
+  "test": {
+    "chosen": {
+      "srocc": 0.5951412339757493,
+      "plcc": 0.5970281496738594,
+      "mae": 0.18759068822579736,
+      "srocc_lo": 0.5384145363396848,
+      "srocc_hi": 0.642987462116214,
+      "plcc_lo": 0.5424293238742909,
+      "plcc_hi": 0.6441750222664192,
+      "mae_lo": 0.17764220706741554,
+      "mae_hi": 0.19838109596416909
+    },
+    "text_only": {
+      "srocc": 0.4284197979758768,
+      "plcc": 0.4293553871358972,
+      "mae": 0.22153497208438433,
+      "srocc_lo": 0.3606492592205042,
+      "srocc_hi": 0.48805213389817365,
+      "plcc_lo": 0.36445517637089864,
+      "plcc_hi": 0.4898657767291167,
+      "mae_lo": 0.2114366485374059,
+      "mae_hi": 0.23206248406803384
+    },
+    "handcrafted_only": {
+      "srocc": 0.3776568095473773,
+      "plcc": 0.39582662694383464,
+      "mae": 0.22533359690702948,
+      "srocc_lo": 0.31211241534990314,
+      "srocc_hi": 0.4392035965513104,
+      "plcc_lo": 0.3330585932125757,
+      "plcc_hi": 0.45712041742788323,
+      "mae_lo": 0.21398592706117622,
+      "mae_hi": 0.23607044769247643
+    },
+    "always_half_mae": 0.25377929954999023
+  },
+  "range": {
+    "level": 0.8,
+    "offset": 0.03330575901195347,
+    "test_raw": {
+      "coverage": 0.7617647058823529,
+      "coverage_lo": 0.7308823529411764,
+      "coverage_hi": 0.7912132352941176,
+      "mean_width": 0.6169048299285668
+    },
+    "test": {
+      "coverage": 0.825,
+      "coverage_lo": 0.7984926470588236,
+      "coverage_hi": 0.8514705882352941,
+      "mean_width": 0.6826023169054971
+    }
+  },
+  "too_close": {
+    "threshold": 0.11,
+    "pairs": 232893,
+    "accuracy_all_pairs": 0.7127736771822253,
+    "accuracy_by_point": {
+      "0": 0.504,
+      "1": 0.518,
+      "2": 0.528,
+      "3": 0.549,
+      "4": 0.564,
+      "5": 0.568,
+      "6": 0.59,
+      "7": 0.591,
+      "8": 0.604,
+      "9": 0.628,
+      "10": 0.642,
+      "11": 0.651,
+      "12": 0.654,
+      "13": 0.666,
+      "14": 0.68,
+      "15": 0.701,
+      "16": 0.705,
+      "17": 0.72,
+      "18": 0.725,
+      "19": 0.732,
+      "20": 0.744,
+      "21": 0.76,
+      "22": 0.772,
+      "23": 0.768,
+      "24": 0.781,
+      "25": 0.785,
+      "26": 0.805,
+      "27": 0.811,
+      "28": 0.82,
+      "29": 0.829
+    }
+  },
+  "same_creator_check": {
+    "all": {
+      "n": 680,
+      "srocc": 0.5951412339757493
+    },
+    "far_from_train": {
+      "n": 596,
+      "srocc": 0.5685480100370446,
+      "plcc": 0.5683279091358673,
+      "mae": 0.19295909614955317,
+      "srocc_lo": 0.5101415013896468,
+      "srocc_hi": 0.628453718844455,
+      "plcc_lo": 0.5149612992151591,
+      "plcc_hi": 0.6240849637021169,
+      "mae_lo": 0.18088579448784275,
+      "mae_hi": 0.20448941534861495
+    },
+    "nearest_cosine_median": 0.8338329195976257,
+    "drop": 0.02659322393870467
+  },
+  "alarms": [],
+  "seconds": 16,
+  "choice_name": "LightGBM on video + audio, text score, visual content (CLIP) and speech (Whisper)"
+}

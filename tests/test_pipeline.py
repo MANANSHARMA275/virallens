@@ -284,3 +284,12 @@ def test_app_similar_index_is_train_only_and_stats_only():
     embedded = set(pd.read_parquet(root / "data/features/embeddings.parquet", columns=["Id"])["Id"])
     n_train_videos = len(set(load_splits().query("split == 'train'")["Id"]) & embedded)
     assert np.load(vec_file).shape == (len(stats), 512) and len(stats) == n_train_videos
+
+
+def test_fusion_module_never_loads_lightgbm():
+    """PyTorch and LightGBM must not share a process on macOS (two OpenMP copies: hang or crash)."""
+    import subprocess
+    import sys
+
+    code = "import sys, virallens.models.fusion; assert 'lightgbm' not in sys.modules"
+    subprocess.run([sys.executable, "-c", code], check=True, timeout=120)

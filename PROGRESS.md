@@ -28,9 +28,12 @@
   the training format (`serving/normalize.py`); text model retrained (`models/text_model.py`) + 5-fold
   out-of-fold text scores for every train row.
 - T4 look-alike index for the app: 3,136 train-split videos only, stats only (no Ids, titles, frames).
+- T5 Phase E (`models/final.py`, results/experiments.md, results/final_table.md): ablation A-G on the same
+  683 val videos; chosen F (LightGBM, all inputs); test scored once; bundle in models/serving; website
+  numbers real (`"placeholder": false`).
 
 ## In progress / next
-- T5 Phase E: ablation A-G on the same 683 val videos, choice, ranges, test once, real website numbers.
+- T6 milestone b: parity + robustness tests, the real stack (API + Celery + Redis + Postgres + web), screenshots.
 
 ## Key numbers
 - train 106,192 / val_data 6,000 rows; no duplicate Ids; no Ids shared between files.
@@ -59,7 +62,18 @@
   New test PLCC 0.401 [0.387, 0.413], MAE 0.223 [0.221, 0.225]. The link domain was worth about 0.014 SROCC:
   real signal in the dataset, but an upload has no link, so the app could never use it.
   Out-of-fold train SROCC 0.374 (equal to val, so the OOF scores are not over-optimistic).
-- 80% quantile range: test coverage 77.2% [76.6%, 77.9%], mean width 0.70.
+- 80% quantile range (text model): test coverage 77.2% [76.6%, 77.9%], mean width 0.70.
+- Phase E, video subset (3,136 / 683 / 680), val Spearman: B text only 0.389, C hand-made 0.381, D + text score
+  0.487, E + CLIP 0.590, **F + Whisper 0.598 (chosen)**, G PyTorch fusion 0.555 (best of 3 settings).
+- **Test (once): chosen F Spearman 0.595 [0.538, 0.643]**, PLCC 0.597 [0.542, 0.644], MAE 0.188 [0.178, 0.198];
+  text only 0.428 [0.361, 0.488]; hand-made only 0.378 [0.312, 0.439]; always 0.5 MAE 0.254.
+  Val -> test drop 0.003 (alarm at 0.08); below the 0.75 alarm.
+- 80% range (quantile models + conformal widening +0.033 on val): test coverage 76.2% -> **82.5% [79.8%, 85.1%]**,
+  mean width 0.68.
+- "Too close to call": predicted difference below **11 points** (val pairs; above it, every 1-point bin orders
+  pairs correctly at least 65% of the time).
+- Same-creator check: 596 of 680 test videos have no train video with CLIP cosine >= 0.90; on them Spearman 0.569
+  [0.510, 0.628] vs 0.595 on all (drop 0.027, below the 0.03 note threshold; still listed as a limit).
 - Handcrafted video/audio (train subset, Spearman with ECR): silence in first 3 s -0.18, seconds to first cut -0.16,
   loudness in first 3 s +0.15, cuts +0.15.
 
@@ -77,6 +91,11 @@
   `faulthandler` showed the crash inside LightGBM. Fix: never import both in one process; the app's look-alike
   search uses plain NumPy (3,136 vectors: exact and fast); FAISS only in the near-duplicate scan.
   *Learning:* a silent exit 139 is a native crash; `python -X faulthandler` shows where.
+- PyTorch + LightGBM hang: Phase E stopped at row G with 0% CPU. `sample <pid>` showed PyTorch waiting in an
+  OpenMP barrier while a second libomp (LightGBM's) was loaded. Same root cause as the FAISS crash, different
+  symptom. Fix: the PyTorch model runs in its own child process (`models/fusion.py`), fed through Parquet files;
+  a test checks that module never loads LightGBM.
+  *Learning:* a process at 0% CPU that never finishes is waiting, not working; a stack sample shows on what.
 - Spark couldn't resolve this Mac's hostname -> bind the driver to localhost.
 - MLflow 3 refuses a plain folder store -> local SQLite file in mlruns/.
 - LightGBM needed libomp -> `brew install libomp`.

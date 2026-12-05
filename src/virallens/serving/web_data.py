@@ -62,7 +62,7 @@ def main() -> None:
         },
         "final": {
             "choice": final["choice"],
-            "name": f"LightGBM: {final['choice_label']}",
+            "name": final["choice_name"],
             "n": final["n_videos"],
             "srocc": ci(t["chosen"]),
             "plcc": ci(t["chosen"], "plcc"),

@@ -29,6 +29,8 @@ import math
 import pickle
 import shutil
 import subprocess
+import sys
+import tempfile
 import time
 from datetime import UTC, datetime
 from itertools import product
@@ -56,6 +58,13 @@ SAME_CREATOR_COSINE = 0.90
 GRID = [  # tiny on purpose: ~3,000 training videos, and the val set picks among these
     {"num_leaves": nl, "min_child_samples": mc} for nl, mc in product((7, 15), (20, 50))
 ]
+# Each row in full (the ablation labels say only what the row ADDS to the one above).
+FULL_NAMES = {
+    "C": "LightGBM on hand-made video + audio features",
+    "D": "LightGBM on video + audio features and the text score",
+    "E": "LightGBM on video + audio, text score and visual content (CLIP)",
+    "F": "LightGBM on video + audio, text score, visual content (CLIP) and speech (Whisper)",
+}
 FUSION_GRID = [{"hidden": 32, "dropout": 0.3}, {"hidden": 64, "dropout": 0.3}, {"hidden": 32, "dropout": 0.5}]
 
 
@@ -168,6 +177,18 @@ def nearest_train_cosine(parts) -> np.ndarray:
     return (unit(parts["test"]) @ unit(parts["train"]).T).max(axis=1)
 
 
+def run_fusion(parts) -> dict:
+    """Row G in a child process (see models/fusion.py: PyTorch and LightGBM must not share a process).
+    The child gets train/val through Parquet files in a temp folder and answers with result.json."""
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        for s in ("train", "val"):
+            parts[s].to_parquet(folder / f"{s}.parquet", index=False)
+        (folder / "job.json").write_text(json.dumps({"handcrafted": HANDCRAFTED, "grid": FUSION_GRID}))
+        subprocess.run([sys.executable, "-m", "virallens.models.fusion", str(folder)], check=True)
+        return json.loads((folder / "result.json").read_text())
+
+
 def git_hash() -> str:
     try:
         return subprocess.run(
@@ -181,8 +202,6 @@ def git_hash() -> str:
 # Main
 # ---------------------------------------------------------------------------
 def main() -> None:
-    from virallens.models import fusion
-
     t0 = time.time()
     df, pcas, cols = load()
     parts = split(df)
@@ -214,17 +233,12 @@ def main() -> None:
                          "trees": m.best_iteration}  # fmt: skip
         print(f"{key} {labels[key]:30s} val SROCC {v['srocc']:.4f}  {g}  trees {m.best_iteration}", flush=True)
 
-    fus_best = None
-    for g in FUSION_GRID:
-        r = fusion.fit(parts, **g)
-        v = evaluate(y["val"], r["val_pred"])
-        print(f"G fusion {g} val SROCC {v['srocc']:.4f} (best epoch {r['best_epoch']})", flush=True)
-        if fus_best is None or v["srocc"] > fus_best[1]["srocc"]:
-            fus_best = (r, v)
+    fus = run_fusion(parts)
     ablation["G"] = {
         "label": "PyTorch fusion (all inputs)",
-        "val": evaluate_with_ci(y["val"], fus_best[0]["val_pred"]),
-        "settings": fus_best[0]["settings"],
+        "val": evaluate_with_ci(y["val"], np.array(fus["val_pred"])),
+        "settings": fus["settings"],
+        "tried": fus["tried"],
     }
 
     # ---- Choice (val only) -----------------------------------------------
@@ -297,6 +311,7 @@ def main() -> None:
         "ablation": ablation,
         "choice": choice,
         "choice_label": ablation[choice]["label"],
+        "choice_name": FULL_NAMES[choice],  # shown in the app and on the website
         "choice_why": why,
         "columns": ccols,
         "settings": settings[choice],
@@ -326,7 +341,10 @@ def main() -> None:
 
     n_similar = app_index(BUNDLE)  # train-split videos only, stats only
     meta = {
-        **{k: result[k] for k in ("created", "git", "choice", "choice_label", "columns", "settings", "n_videos")},
+        **{
+            k: result[k]
+            for k in ("created", "git", "choice", "choice_label", "choice_name", "columns", "settings", "n_videos")
+        },
         "handcrafted": HANDCRAFTED,
         "uses_speech": any(c.startswith("speech_") or c == "has_speech" for c in ccols),
         "conformal_offset": offset,
