@@ -83,7 +83,7 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
     ports:
-      - "3000:3000"
+      - "${WEB_PORT:-3000}:3000"   # host port: set WEB_PORT in .env if 3000 is taken
     depends_on:
       api: { condition: service_healthy }
     healthcheck:

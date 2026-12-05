@@ -80,9 +80,19 @@ has a title 36.8% vs 37.5%, has a description 42.7% vs 42.6%, mean hashtags 1.19
 All 106,192 train Ids are split 70 / 15 / 15 (train / val / test) by a hash of the Id, stratified by ECR decile
 (`data/splits.parquet`). The video subset uses the same assignment: 3,136 / 683 / 681.
 
+Near-duplicate check (CLIP cosine > 0.97 between videos): 7 pairs, 1 across splits (validation-test). The test
+member is left out of every evaluation (`load_splits()`), so test is 15,929 overall and 680 for videos.
+Pairs at cosine 0.90-0.97 are usually the same creator with a different video: 84 of 680 test videos have such
+a training look-alike, and without them test Spearman is 0.581 instead of 0.609.
+
 ## Known limitations
 - Snapchat only, short vertical clips of 5 s or more: results may not transfer to other platforms or formats.
 - ECR is a rank, so predictions say "better or worse than other videos", not "x% of people stayed".
 - The 544 zero-ECR videos might be data errors.
 - Text is often missing (35% of videos have none); text-only models can't say much about those videos.
 - The video source is an unofficial mirror; we verified only a few files byte-for-byte in properties.
+- Hosting and encoding columns are not model features: the link domain (which server hosted the file) and the
+  frame rate were removed in the train/serve skew audit (5 Dec), because an uploaded video has neither.
+- Every video in the subset has an audio track (no silent training videos).
+- Whisper transcripts (computed for all 4,500 videos) are not reproducible: on about 38% of videos Whisper fell
+  back to random sampling. They stay in the research ablation (row F) but are not used by the app.

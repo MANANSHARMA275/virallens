@@ -113,7 +113,8 @@ The numbered notes in this folder (01-22) go deeper on each step.
   (0.487 -> 0.590 validation Spearman).
 - **Problems:** the D4 slowdown; the "3,652 Whisper" confusion (a resumed run counts only what's left);
   Whisper's random fallback made transcripts impossible to reproduce, so speech is not served.
-  GPU batch size changes CLIP's last digits (cosine 0.999+), so parity allows a small tolerance.
+  GPU batch size changes CLIP's last digits (cosine 0.999+), so parity allows a small tolerance
+  (mean 0.005). Robustness: phone re-exports keep Spearman 0.991.
 - **Interview:** Why reduce embeddings with PCA before LightGBM? How would you make Whisper deterministic?
 
 ## 16. FAISS (near-duplicates)
@@ -155,6 +156,21 @@ The numbered notes in this folder (01-22) go deeper on each step.
 - **Problems:** the repo had grown to 112 MB from screenshots and unreachable data blobs; history was
   rewritten and the rest kept out of git.
 - **Interview:** Why mount models instead of baking them into the image? What does CI run, and what does it skip?
+
+## 22. Problems 22-25 from the last day (full list: PROGRESS.md)
+- **22. Whisper not reproducible.** On ~38% of videos Whisper falls back to random sampling, and mlx-whisper
+  is Mac-only. Speech was dropped from the served model. *Learning:* check that every input can be recomputed
+  identically, on the server's OS, before trusting its gain.
+  *Interview:* How would you make Whisper deterministic? Why did a +0.008 gain not justify keeping it?
+- **23. The PyTorch / FAISS / LightGBM process split.** Two OpenMP copies in one process: a crash (FAISS) or a
+  hang (PyTorch). They now never share a process. *Learning:* exit 139 = native crash; 0% CPU forever = waiting.
+  *Interview:* How did you find the cause of a crash with no Python traceback? What does `sample <pid>` show?
+- **24. The ffmpeg export hang.** ffmpeg 9.1's built-in AAC encoder looped forever at 48 kHz/192k on some files;
+  found by removing one option at a time. *Learning:* bisect a failing command; make test inputs first.
+  *Interview:* How did you narrow down which part of a long command was failing?
+- **25. The workflow-permission push.** GitHub refused changes to `.github/workflows/` without the `workflow`
+  token scope. *Learning:* check `gh auth status` and token scopes before pushing CI changes.
+  *Interview:* Why does GitHub treat workflow files specially?
 
 ---
 

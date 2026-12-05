@@ -11,27 +11,37 @@ and three tips. You can also compare two edits of the same video.
 > A research demo, not a guarantee. It was trained on Snapchat Spotlight videos only; it gives no
 > per-platform score (TikTok, Reels, Shorts).
 
-| Analyze (desktop) | Compare (desktop) | Analyze (phone) |
-| --- | --- | --- |
-| ![Analyze result](docs/screenshots/desktop-analyze-result.png) | ![Compare result](docs/screenshots/desktop-compare-result.png) | ![Phone result](docs/screenshots/mobile-analyze-result.png) |
-| ![Hero](docs/screenshots/desktop-hero.png) | ![Data section](docs/screenshots/desktop-data.png) | ![Phone hero](docs/screenshots/mobile-hero.png) |
+![A real analysis: score, 80% range, top reasons and tips](docs/screenshots/milestone-b-analyze-result.png)
 
-*Screenshots are from website milestone (a), before the final model: the numbers in them are
-placeholders. The live site shows the real numbers below.*
+| Results section (ablation) | Compare two edits | Phone |
+| --- | --- | --- |
+| ![Results](docs/screenshots/milestone-b-results.png) | ![Compare result](docs/screenshots/desktop-compare-result.png) | ![Phone result](docs/screenshots/mobile-analyze-result.png) |
+
+*The top image and the Results section are from the real app (5 Dec). The compare and phone screenshots
+are from an earlier milestone and show placeholder numbers.*
 
 ## Results
 
 All numbers are on held-out **test** videos the model never saw while being built, with 95% bootstrap
 confidence intervals (1,000 resamples). Choices were made on the validation set.
 
-**Video model** (4,500 downloaded videos: 3,136 train / 683 val / 680 test):
+**Video model** (4,500 downloaded videos: 3,136 train / 683 val / 680 test). Each row adds one kind of
+input to the row above; every row uses the same videos. The model was chosen on **validation**; the
+test column was filled in afterwards for the report.
 
-| Model | Test Spearman [95% CI] | Test MAE [95% CI] |
-| --- | --- | --- |
-| **ViralLens (LightGBM: video + audio, text score, CLIP visual content)** | **0.609 [0.550, 0.659]** | 0.184 [0.175, 0.195] |
-| Text only (title + description) | 0.428 [0.361, 0.488] | 0.222 [0.211, 0.232] |
-| Hand-made video + audio features only | 0.378 [0.312, 0.439] | 0.225 [0.214, 0.236] |
-| Always predict 0.5 | n/a | 0.254 |
+| Row | Inputs | Val Spearman [95% CI] | Test Spearman [95% CI] | Test MAE [95% CI] |
+| --- | --- | --- | --- | --- |
+| A | Always 0.5 | n/a | n/a | 0.254 |
+| B | Text only (title + description) | 0.389 [0.321, 0.453] | 0.428 [0.361, 0.488] | 0.222 [0.211, 0.232] |
+| C | Hand-made video + audio | 0.381 [0.313, 0.447] | 0.378 [0.312, 0.439] | 0.225 [0.214, 0.236] |
+| D | + text score | 0.487 [0.424, 0.542] | 0.508 [0.446, 0.564] | 0.206 [0.196, 0.217] |
+| **E (served)** | + CLIP (what it looks like) | 0.590 [0.534, 0.642] | 0.609 [0.550, 0.659] | 0.184 [0.175, 0.195] |
+| F | + Whisper (what is said) | 0.598 [0.543, 0.647] | 0.595 [0.538, 0.643] | 0.188 [0.178, 0.198] |
+| G | PyTorch fusion (all inputs) | 0.555 [0.492, 0.606] | 0.585 [0.534, 0.637] | 0.191 [0.180, 0.202] |
+
+E is served. F (E + Whisper speech) was slightly better on validation (+0.008) but can't be computed the
+same way for an upload (see limits). G is a small PyTorch network on all inputs: with about 3,000
+training videos, gradient-boosted trees do better.
 
 **Text model** (all 106,192 labelled videos, 15,929 test): Spearman **0.383 [0.369, 0.396]**, versus
 0.180 [0.165, 0.195] for the best simple baseline (mean score by "has a title").
@@ -40,9 +50,12 @@ confidence intervals (1,000 resamples). Choices were made on the validation set.
   widened by split-conformal calibration on validation.
 - **"Too close to call":** two edits whose predicted scores differ by less than **12 points**. Below
   that, validation pairs were ordered correctly less than 65% of the time.
-- **What each input adds** (validation Spearman, same 683 videos): hand-made 0.381 -> + text score 0.487
-  -> + CLIP 0.590 -> + Whisper speech 0.598 (not served, see limits) | PyTorch fusion of everything 0.555.
-  Full table: [results/final_table.md](results/final_table.md).
+- **Same pipeline in the app as in training (parity test):** on 10 validation videos, the app's own code
+  reproduces the stored features and predictions (mean difference 0.005, at most 0.022 on the 0-1 scale).
+- **Robustness:** 20 validation videos re-exported like a phone (1080 px, H.264 High, 48 kHz audio) keep
+  their scores: Spearman 0.991 with the originals' predictions, mean difference 0.015.
+- Details: [results/report_all.md](results/report_all.md), [results/final_table.md](results/final_table.md),
+  [MODEL_CARD.md](MODEL_CARD.md).
 
 Spearman is a rank correlation: 0 is random ordering, 1 is perfect. 0.6 means the model orders videos
 clearly better than chance, but a single video's score is uncertain (hence the range).
@@ -116,9 +129,10 @@ the data and models: `uv run pytest -m slow -s`.
 - **Speech is not used by the served model.** Whisper transcripts added only +0.008 validation Spearman,
   but they couldn't be reproduced for uploads (Whisper falls back to random sampling on about 38% of
   videos) and the Mac-only Whisper library doesn't run on a Linux server. See DECISIONS.md.
-- **Test was looked at twice.** The test set was scored for the speech model (0.595 [0.538, 0.643])
-  before the parity test showed speech couldn't be served; the served model was then scored once
-  (0.609). The switch was decided on validation numbers, not on test.
+- **Test was looked at twice.** The test set was scored for the speech model F (0.595 [0.538, 0.643])
+  before the parity test showed speech couldn't be served; the served model E was then scored (0.609
+  [0.550, 0.659]). The switch was decided on validation numbers, not on test. The test numbers for the
+  other rows were added after the choice, for this report only.
 - **No per-platform scores.** Snapchat viewers aren't TikTok viewers; the score is "compared with
   Snapchat Spotlight videos".
 - **Comparison with the 2025 SnapUGC challenge.** The challenge's leaderboard used its own hidden test
