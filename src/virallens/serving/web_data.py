@@ -66,6 +66,25 @@ def model_facts() -> dict:
     }
 
 
+def pair_accuracy(close: dict) -> dict:
+    """The numbers behind "too close to call" (results/final.json, `too_close`): on all pairs of val videos,
+    how often the model put the pair in the right order, per 1-point bin of predicted difference."""
+    # The target that picked the cut-off. Imported here, not at the top: final.py loads the training stack,
+    # which the app and CI don't install (problem 28 in PROGRESS.md).
+    from virallens.models.final import PAIR_ACCURACY
+
+    by_point = {int(k): v for k, v in close["accuracy_by_point"].items()}
+    cut = round(close["threshold"] * 100)
+    below = [v for k, v in by_point.items() if k < cut]
+    return {
+        "target": PAIR_ACCURACY,
+        "pairs": close["pairs"],
+        "below_lowest": round(min(below), 3),  # pairs 0-1 points apart: about a coin flip
+        "below_highest": round(max(below), 3),  # the best bin under the cut-off: still under the target
+        "at_cutoff": round(by_point[cut], 3),
+    }
+
+
 def ci(d: dict, metric: str = "srocc") -> dict:
     return {"value": round(d[metric], 3), "lo": round(d[f"{metric}_lo"], 3), "hi": round(d[f"{metric}_hi"], 3)}
 
@@ -117,6 +136,7 @@ def main() -> None:
                 "always_half_mae": round(t["always_half_mae"], 3),
             },
             "too_close_points": round(final["too_close"]["threshold"] * 100),
+            "pair_accuracy": pair_accuracy(final["too_close"]),
             "same_creator": {
                 "n_far": final["same_creator_check"]["far_from_train"]["n"],
                 "srocc_far": round(final["same_creator_check"]["far_from_train"]["srocc"], 3),
@@ -193,6 +213,13 @@ def placeholder() -> dict:
             "range_coverage": {"value": 0.8, "lo": 0.77, "hi": 0.83, "raw": 0.75, "width": 0.7},
             "context": {"text_only": m, "handcrafted_only": m, "always_half_mae": 0.25},
             "too_close_points": 5,
+            "pair_accuracy": {
+                "target": 0.65,
+                "pairs": 1000,
+                "below_lowest": 0.5,
+                "below_highest": 0.6,
+                "at_cutoff": 0.66,
+            },
             "same_creator": {"n_far": 300, "srocc_far": 0.3},
             "test_looks": [{"group": "F", "srocc": 0.3}, {"group": "E", "srocc": 0.3}],
             "robustness": {"n": 20, "spearman": 0.9, "mean_shift_points": 1.0},

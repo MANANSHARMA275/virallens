@@ -101,6 +101,13 @@
       "always_half_mae": 0.254
     },
     "too_close_points": 12,
+    "pair_accuracy": {
+      "target": 0.65,
+      "pairs": 232893,
+      "below_lowest": 0.516,
+      "below_highest": 0.646,
+      "at_cutoff": 0.656
+    },
     "same_creator": {
       "n_far": 596,
       "srocc_far": 0.581

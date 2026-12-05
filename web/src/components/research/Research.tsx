@@ -18,6 +18,7 @@ const M = site.model;
 const T = site.text_model;
 const C = F.context;
 const R = F.robustness;
+const P = F.pair_accuracy; // how often pairs were ordered right, below and at the "too close" cut-off
 const f3 = (v: number) => v.toFixed(3);
 const ci = (m: { lo: number; hi: number }, fmt = f3) => `[${fmt(m.lo)}, ${fmt(m.hi)}]`;
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
@@ -293,9 +294,11 @@ export default function Research() {
             and kept their order: Spearman {f3(R.spearman)} with the originals.
           </p>
           <p className="mt-5">
-            <strong className="font-semibold">Comparing two edits needs a margin.</strong> On pairs of validation
-            videos, the model put the stronger opening first less than 65% of the time when the predicted scores were
-            under {F.too_close_points} points apart. So{" "}
+            <strong className="font-semibold">Comparing two edits needs a margin.</strong> On all {n(P.pairs)} pairs
+            of validation videos, the model put the stronger opening first only {pct(P.below_lowest)} to{" "}
+            {pct(P.below_highest)} of the time when the predicted scores were under {F.too_close_points} points apart
+            (a coin flip gets 50%), and {pct(P.at_cutoff)} at {F.too_close_points} points. I put the cut-off where it
+            first reaches {Math.round(P.target * 100)}%. So{" "}
             <Link href="/compare" className="link">
               Compare
             </Link>{" "}

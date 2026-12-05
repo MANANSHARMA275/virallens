@@ -2,5 +2,5 @@
 export const LINKS = {
   github: "https://github.com/MANANSHARMA275/virallens",
   portfolio: "https://manansharma275.github.io",
-  linkedin: "", // TODO(Manan): your LinkedIn profile URL; hidden until it is filled in
+  linkedin: "https://www.linkedin.com/in/manan-sharma-780b13254",
 };

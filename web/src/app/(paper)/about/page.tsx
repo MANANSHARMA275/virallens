@@ -20,7 +20,7 @@ const STACK: [string, string][] = [
 export default function AboutPage() {
   const links = [
     { href: LINKS.github, label: "GitHub", text: "the code, the tests and the project log" },
-    { href: LINKS.linkedin, label: "LinkedIn", text: "" },
+    { href: LINKS.linkedin, label: "LinkedIn", text: "where to reach me" },
     { href: LINKS.portfolio, label: "Portfolio", text: "my other projects" },
   ].filter((l) => l.href); // an empty link (not filled in yet) is hidden
   return (
