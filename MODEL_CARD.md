@@ -1,8 +1,9 @@
 # Model card: ViralLens hook model
 
 ## What it does
-Predicts a short vertical video's **hook score**: the share of viewers who keep watching past the first
-seconds, as a percentile among Snapchat Spotlight videos in the SnapUGC dataset (ECR, 0-1, shown x 100).
+Predicts a short vertical video's **hook score**: SnapUGC's engagement continuation rate (ECR), how likely a
+viewer is to watch past the first 5 seconds, measured over 2,000+ viewers per video and released as a rank
+among the dataset's Snapchat Spotlight videos (0-1, shown x 100).
 It also gives an 80% range, the top 5 reasons (TreeSHAP), and statistics of similar training videos.
 
 **Intended use:** a creator compares their own short videos or two edits of one video, as a research demo.

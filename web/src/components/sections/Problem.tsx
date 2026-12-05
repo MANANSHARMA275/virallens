@@ -9,7 +9,7 @@ import { useIsMobile, useReducedMotion } from "@/lib/hooks";
 
 const ArcScene = dynamic(() => import("@/components/three/ArcScene"), { ssr: false });
 
-const WORDS = "Most viewers decide in the first seconds.".split(" ");
+const WORDS = "Many viewers swipe away in the first seconds.".split(" ");
 
 export default function Problem() {
   const section = useRef<HTMLElement>(null);
@@ -37,7 +37,7 @@ export default function Problem() {
             y: 0,
             stagger: 0.12,
             ease: "power2.out",
-            scrollTrigger: { trigger: section.current, start: "top 60%", end: "45% bottom", scrub: true },
+            scrollTrigger: { trigger: section.current, start: "top 85%", end: "45% bottom", scrub: true },
           },
         );
         gsap.fromTo(
@@ -51,7 +51,7 @@ export default function Problem() {
   }, [reduced]);
 
   return (
-    <section ref={section} id="problem" className="relative h-[230svh]" aria-labelledby="problem-title">
+    <section ref={section} id="problem" className="relative h-[190svh]" aria-labelledby="problem-title">
       <div className="sticky top-0 h-[100svh] overflow-hidden">
         <LazyCanvas
           className="absolute inset-0"
@@ -73,8 +73,9 @@ export default function Problem() {
             ))}
           </h2>
           <p className="problem-note mt-10 max-w-xl text-xl text-paper/80">
-            The hook score is the share of viewers who keep watching past the opening. On short video, that is
-            where most attention is won or lost.
+            The hook score is SnapUGC&apos;s engagement continuation rate: how likely a viewer is to watch past
+            the first 5 seconds, given as a rank from 0 to 1 among the dataset&apos;s videos. 0.9 means more
+            viewers stayed than for 90% of them.
           </p>
         </div>
       </div>

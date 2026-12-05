@@ -38,10 +38,11 @@ jobs:
           package_json_file: web/package.json
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24  # runs the TypeScript unit tests directly (pnpm test)
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - run: pnpm test
       - run: pnpm exec tsc --noEmit
       - run: pnpm build

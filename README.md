@@ -3,8 +3,8 @@
 **Upload a short vertical video and see how well its first seconds hold viewers, compared with
 thousands of real Snapchat Spotlight videos, with the reasons and an honest range.**
 
-ViralLens predicts a video's *hook score*: the share of viewers who keep watching past the first
-seconds (ECR in the SnapUGC dataset). It shows the score as "better than about X% of short videos in
+ViralLens predicts a video's *hook score*: how likely a viewer is to watch past the first 5 seconds
+(ECR, the engagement continuation rate in the SnapUGC dataset, given as a rank among its videos). It shows the score as "better than about X% of short videos in
 our dataset", an 80% range, the top 5 reasons in plain words, statistics of similar training videos,
 and three tips. You can also compare two edits of the same video.
 

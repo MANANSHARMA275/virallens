@@ -215,7 +215,10 @@ def draft_tips(result: dict) -> list[str]:
             f"try two openings with Compare before posting."
         )
     if len(tips) < 3:
-        tips.append(f"Most viewers decide in the first {HOOK_SECONDS} seconds, so try putting your best moment there.")
+        tips.append(
+            f"Many viewers swipe away in the first seconds, so try putting your best moment "
+            f"in the first {HOOK_SECONDS} seconds."
+        )
     return tips[:3]
 
 

@@ -207,6 +207,15 @@ def test_difference_at_or_above_the_threshold_has_a_winner():
     assert c["winner"] == "a" and not c["too_close"]
 
 
+def test_twelve_point_rule_at_the_boundary():
+    """The served threshold is 12 points: 11 apart is too close to call, 12 apart names a winner."""
+    for gap, too_close in [(11, True), (12, False)]:
+        a, b = fake_result(60, 30, 80), fake_result(60 - gap, 30, 80)
+        a["_too_close_points"] = b["_too_close_points"] = 12.0
+        c = pipeline.compare_results(a, b)
+        assert c["too_close"] is too_close and (c["winner"] is None) is too_close, gap
+
+
 def test_range_overlap_is_intersection_over_union():
     assert pipeline.range_overlap({"low": 0, "high": 50}, {"low": 25, "high": 75}) == pytest.approx(1 / 3)
     assert pipeline.range_overlap({"low": 0, "high": 10}, {"low": 20, "high": 30}) == 0
