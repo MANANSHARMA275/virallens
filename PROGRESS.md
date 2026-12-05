@@ -85,6 +85,14 @@
   hand-made features within 1e-4, predictions mean 0.0047, max 0.022 (was 0.0073 with Debian's 7.1). Found on the
   way: removing Debian's ffmpeg also removed libgomp1 (LightGBM) and libxcb1/libgl1/libglib2.0 (OpenCV) -> added
   explicitly + an import check that fails the build (problem 29). Engine: OrbStack (see P2).
+- P2 (6 Dec) Docker housekeeping. The stack had run on **colima** (installed 21 Jul, before this project; only
+  started by Claude). OrbStack (installed 1 Dec) is now the engine: logs/docker_env.sh points at it. Docker
+  Desktop: not installed (its app is gone; only a 5.7 MB settings folder is left). Disk: colima's VM disk 26 GB
+  (folder 28 GB, stopped), OrbStack 3.7 GB image + 5.5 GB build cache, Mac free 20 GB. Nothing deleted.
+  Backend image: no CUDA/nvidia packages (uv.lock already resolves torch 2.15.0+cpu on Linux); the biggest
+  waste was uv's download cache inside the image (1.7 GB) -> BuildKit cache mount (in the P1 commit, to avoid a
+  third hour-long download): 5.61 -> **3.67 GB**. Layers: Python env 2.1 GB (torch 683 MB, llvmlite 169 MB,
+  pyarrow 155 MB, transformers 122 MB), ffmpeg 272 MB, system libraries 219 MB, Debian 109 MB. Parity unchanged.
 
 ## In progress / next
 - Not done today (ran out of time after the STOP and the Whisper investigation): the real-stack run (API +
