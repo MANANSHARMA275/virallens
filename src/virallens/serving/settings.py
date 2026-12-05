@@ -57,8 +57,9 @@ class Settings:
         ]
     )
 
-    # LLM tips: "ollama" (default, local), "api" (any OpenAI-compatible chat API) or "template" (no LLM)
-    llm_provider: str = _env("LLM_PROVIDER", "ollama")
+    # Tips: "template" (default: rule-based, the deployed setting), "ollama" (a local LLM rephrases the
+    # rule-based tips) or "api" (any OpenAI-compatible chat API rephrases them)
+    llm_provider: str = _env("LLM_PROVIDER", "template")
     ollama_url: str = _env("OLLAMA_URL", "http://localhost:11434")
     ollama_model: str = _env("OLLAMA_MODEL", "llama3.2:3b")
     llm_api_url: str = _env("LLM_API_URL", "")

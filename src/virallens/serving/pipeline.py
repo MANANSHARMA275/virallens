@@ -63,6 +63,7 @@ class Bundle:
     stats: pd.DataFrame  # one row per indexed video: hook score, decile, duration, cuts, audio (no Ids)
     text_model: object  # lightgbm.Booster: the text-only model, whose score is one input of the video model
     tfidf: object  # the TF-IDF vectorizer fitted on train text (for the text model)
+    benchmarks: dict  # typical values of strong (top 30%) train hooks, for specific tips; {} if missing
 
 
 @lru_cache(maxsize=1)
@@ -88,6 +89,8 @@ def load_bundle(model_dir: str | None = None) -> Bundle:
         stats=pd.read_parquet(d / "similar_stats.parquet"),
         text_model=lgb.Booster(model_file=str(d / "lgbm_text.txt")),
         tfidf=_load_pickle(d / "tfidf.pkl"),
+        # Optional: older bundles don't have it; tips then fall back to the general wording.
+        benchmarks=json.loads(b.read_text()) if (b := d / "hook_benchmarks.json").exists() else {},
     )
 
 
@@ -241,16 +244,18 @@ def contributions(row: pd.DataFrame, bundle: Bundle) -> dict[str, float]:
     return out
 
 
-def describe(key: str, value, effect: float) -> dict:
+def describe(key: str, value, effect: float, benchmarks: dict | None = None) -> dict:
     points = effect * 100  # ECR 0..1 -> percentile points
+    missing = value is None or (isinstance(value, float) and np.isnan(value))
+    fmt = None
     if key in GROUPS:
         label, shown = GROUPS[key], None
     else:
         label, fmt = LABELS.get(key, (key, lambda v: f"{v}"))
-        shown = "unknown" if value is None or (isinstance(value, float) and np.isnan(value)) else fmt(value)
+        shown = "unknown" if missing else fmt(value)
     verb = "raises" if points > 0 else "lowers"
     text = f"{label}{f' ({shown})' if shown else ''} {verb} the predicted hook by about {abs(points):.1f} points."
-    return {
+    out = {
         "feature": key,
         "label": label,
         "value": shown,
@@ -258,11 +263,26 @@ def describe(key: str, value, effect: float) -> dict:
         "direction": "up" if points > 0 else "down",
         "text": text,
     }
+    # What strong hooks (top 30% of TRAIN videos) tend to have, only where strong and weak hooks really
+    # differ (see serving/benchmarks.py). Used by the tips; correlation, not cause.
+    b = (benchmarks or {}).get(key)
+    if b and b.get("meaningful") and not missing and fmt is not None:
+        raw = float(value)
+        if b["kind"] == "share_at_least_1":
+            on_weak_side = (raw < 1) == b["higher_is_better"]
+            strong, weak = f"{b['strong']:.0%}", f"{b['weak']:.0%}"
+        else:
+            on_weak_side = (raw < b["strong"]) == b["higher_is_better"]
+            strong, weak = fmt(b["strong"]), fmt(b["weak"])
+        out["benchmark"] = {"kind": b["kind"], "strong": strong, "weak": weak, "on_weak_side": on_weak_side}
+    return out
 
 
-def top_reasons(contrib: dict[str, float], row: pd.DataFrame, n: int = N_REASONS) -> list[dict]:
+def top_reasons(
+    contrib: dict[str, float], row: pd.DataFrame, n: int = N_REASONS, benchmarks: dict | None = None
+) -> list[dict]:
     keys = sorted(contrib, key=lambda k: abs(contrib[k]), reverse=True)[:n]
-    return [describe(k, None if k in GROUPS else row[k].iloc[0], contrib[k]) for k in keys]
+    return [describe(k, None if k in GROUPS else row[k].iloc[0], contrib[k], benchmarks) for k in keys]
 
 
 # ---------------------------------------------------------------------------
@@ -328,7 +348,7 @@ def analyze_video(path: str | Path, title: str | None = None, description: str |
         "hook_percentile": round(point * 100),
         "headline": f"Your hook is better than about {round(point * 100)}% of short videos in our dataset.",
         "range": {"low": round(lo * 100), "high": round(hi * 100), "level": round(bundle.meta["level"] * 100)},
-        "reasons": top_reasons(contrib, row),
+        "reasons": top_reasons(contrib, row, benchmarks=bundle.benchmarks),
         "similar": similar_videos(feats["clip_all"], bundle),
         "video": {
             "duration_s": num(h["duration_s"]),
