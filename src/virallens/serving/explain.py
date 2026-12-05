@@ -169,6 +169,7 @@ SYSTEM = (
     "Write exactly 3 tips, each ONE short sentence in simple English, each tied to a specific reason or "
     "stat from the JSON. Use only numbers that appear in the JSON; never invent numbers, studies or "
     "platform facts. The score is for Snapchat Spotlight-style videos; don't mention other platforms. "
+    "Write for a creator: no JSON field names, no brackets with numbers at the end. "
     'Answer only with JSON: {"tips": ["...", "...", "..."]}'
 )
 
@@ -217,6 +218,14 @@ def parse_tips(text: str) -> list[str]:
     return LLMTips.model_validate_json(text[start : end + 1]).tips
 
 
+JARGON = re.compile(r"\b\w+_\w+\b|[{}\[\]]")  # a field name (effect_points) or JSON brackets in a tip
+
+
+def jargon_in(tips: list[str]) -> list[str]:
+    """Tips that leak the input's field names or JSON syntax (seen 5 Dec: '... (effect_points: 27.9)')."""
+    return [t for t in tips if JARGON.search(t)]
+
+
 def make_tips(result: dict, provider: str | None = None) -> dict:
     """{"tips": [3], "source": ...}. When an LLM answer is rejected, also "llm_rejected" (why) and
     "rejected_tips" (what it said), so the evaluation can see what the safety net caught."""
@@ -228,10 +237,11 @@ def make_tips(result: dict, provider: str | None = None) -> dict:
         try:
             text, source = call(inp)
             tips = parse_tips(text)
-            bad = unknown_numbers(tips, inp)
-            if not bad:
+            bad, jargon = unknown_numbers(tips, inp), jargon_in(tips)
+            if not bad and not jargon:
                 return {"tips": tips, "source": source}
-            why, rejected = f"numbers not in the input: {bad}", tips
+            why = f"numbers not in the input: {bad}" if bad else f"field names in the tips: {len(jargon)}"
+            rejected = tips
         except (httpx.HTTPError, ValidationError, ValueError, KeyError, RuntimeError) as e:
             why = f"{type(e).__name__}: {str(e)[:120]}"
         log.warning("LLM tips rejected (%s): using the template", why)

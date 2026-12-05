@@ -43,9 +43,11 @@ USER_ERROR = "We couldn't analyse this video. Please try another .mp4 or .mov fi
 def _load_models(**_):
     try:
         from virallens.serving.pipeline import warm_up
+        from virallens.serving.uploads import cleanup_old
 
+        n = cleanup_old()  # leftovers from before a restart
         warm_up()
-        log.info("models loaded")
+        log.info("models loaded (old uploads removed: %d)", n)
     except Exception:  # never stop the worker: the first job will try again and report a clear error
         log.exception("model warm-up failed")
 

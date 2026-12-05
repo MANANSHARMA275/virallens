@@ -210,3 +210,68 @@ def test_difference_at_or_above_the_threshold_has_a_winner():
 def test_range_overlap_is_intersection_over_union():
     assert pipeline.range_overlap({"low": 0, "high": 50}, {"low": 25, "high": 75}) == pytest.approx(1 / 3)
     assert pipeline.range_overlap({"low": 0, "high": 10}, {"low": 20, "high": 30}) == 0
+
+
+# --- hardening: rate limit, clean-up, models only in the worker ----------------------------
+def test_rate_limit_refuses_the_eleventh_analysis_per_ip(video_6s, fake_model, monkeypatch):
+    from virallens.serving import api
+    from virallens.serving.ratelimit import RateLimiter
+
+    monkeypatch.setattr(api, "limiter", RateLimiter(per_hour=10))
+    for _ in range(10):
+        assert client.post("/analyze", files={"video": upload(video_6s)}).status_code == 202
+    r = client.post("/analyze", files={"video": upload(video_6s)})
+    assert r.status_code == 429 and "10 per hour" in r.json()["detail"]
+    assert int(r.headers["Retry-After"]) > 0
+    assert len(fake_model) == 10  # the refused upload never reached the worker
+
+
+def test_rate_limit_counts_a_compare_as_two_and_is_per_ip():
+    from virallens.serving.ratelimit import RateLimiter
+
+    lim = RateLimiter(per_hour=3)
+    assert lim.allow("1.1.1.1", cost=2, now=0) and not lim.allow("1.1.1.1", cost=2, now=1)  # 2 + 2 > 3
+    assert lim.allow("1.1.1.1", cost=1, now=2)
+    assert lim.allow("2.2.2.2", cost=2, now=2)  # another visitor has their own count
+    assert lim.allow("1.1.1.1", cost=2, now=3601)  # an hour later the old hits are forgotten
+
+
+@needs_ffmpeg
+def test_compare_deletes_both_uploads(video_6s, monkeypatch):
+    seen = []
+
+    def fake(path, title=None, description=None):
+        seen.append(path)
+        return fake_result(60, 40, 80)
+
+    monkeypatch.setattr(pipeline, "analyze_video", fake)
+    r = client.post("/compare", files={"video_a": upload(video_6s), "video_b": upload(video_6s)})
+    assert r.status_code == 202 and len(seen) == 2
+    assert not any(__import__("pathlib").Path(p).exists() for p in seen)
+
+
+def test_cleanup_deletes_only_uploads_older_than_an_hour(tmp_path):
+    import os
+    import time
+
+    old, new = tmp_path / "old.mp4", tmp_path / "new.mp4"
+    old.write_bytes(b"x")
+    new.write_bytes(b"x")
+    two_hours_ago = time.time() - 7200
+    os.utime(old, (two_hours_ago, two_hours_ago))
+    assert uploads.cleanup_old(3600, tmp_path) == 1
+    assert not old.exists() and new.exists()
+
+
+def test_api_never_loads_the_models():
+    """Models (LightGBM, PyTorch/CLIP) load only in the worker; the API process stays small."""
+    from conftest import run_isolated
+
+    run_isolated("""
+        import sys
+        import virallens.serving.api as api
+        from fastapi.testclient import TestClient
+        TestClient(api.app).get("/health")
+        loaded = [m for m in ("lightgbm", "torch", "transformers", "virallens.serving.pipeline") if m in sys.modules]
+        assert not loaded, loaded
+    """)

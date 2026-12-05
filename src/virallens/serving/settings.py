@@ -43,6 +43,12 @@ class Settings:
     max_upload_mb: int = int(_env("MAX_UPLOAD_MB", "100"))
     min_seconds: float = float(_env("MIN_VIDEO_SECONDS", "5"))
     max_seconds: float = float(_env("MAX_VIDEO_SECONDS", "90"))
+    # Abuse protection: analyses per client IP per hour (a compare counts as 2), and how old a leftover
+    # upload may get before the cleanup deletes it (normally the worker deletes it right after the job).
+    rate_limit_per_hour: int = int(_env("RATE_LIMIT_PER_HOUR", "10"))
+    upload_max_age_s: int = int(_env("UPLOAD_MAX_AGE_SECONDS", "3600"))
+    # Trained bundle (same variable the worker's pipeline reads); the API only checks that it exists.
+    model_dir: Path = Path(_env("VIRALLENS_MODEL_DIR", str(ROOT / "models" / "serving")))
 
     # Which web pages may call the API from a browser (CORS)
     web_origins: list[str] = field(

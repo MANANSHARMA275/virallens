@@ -109,3 +109,21 @@ def test_numbers_inside_text_values_are_allowed(result):
     inp = explain.build_input(result)
     assert explain.unknown_numbers(["Your first cut comes at 4.2 s and 60% is silent."], inp) == []
     assert 25.0 in explain.unknown_numbers(["Post in the evening for 25% more reach."], inp)
+
+
+def test_tip_with_a_field_name_falls_back_to_template(monkeypatch, result):
+    """Seen with llama3.2:3b on 5 Dec: 'Use visual content ... (effect_points: 27.9)'."""
+    llm_says(
+        monkeypatch,
+        json.dumps(
+            {
+                "tips": [
+                    "Your first cut comes at 4.2 s; cut sooner (effect_points: 3.4).",
+                    "60% of your first 3 seconds is silent, so start with sound right away.",
+                    "Your opening image helps: keep it.",
+                ]
+            }
+        ),
+    )
+    out = explain.make_tips(result, provider="ollama")
+    assert out["source"] == "template" and "field names" in out["llm_rejected"]
