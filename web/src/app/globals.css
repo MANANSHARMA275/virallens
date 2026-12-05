@@ -11,7 +11,7 @@
   --color-line: var(--line);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
-  --color-red: #ff4a2e; /* fills only (playhead, button, markers) */
+  --color-red: var(--red); /* fills only (playhead, button, markers) */
   --color-red-ink: var(--red-ink); /* red used as TEXT: darker on paper for contrast */
   --color-helps: var(--helps);
   --color-hurts: var(--hurts);
@@ -38,6 +38,11 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Component CSS below uses these surface variables directly: with @theme inline, Tailwind does not
+   emit --color-* variables for hand-written CSS to read. */
+:root {
+  --red: #ff4a2e;
+}
 .surface-tool {
   --bg: #161719;
   --panel: #1e2023;
@@ -74,7 +79,7 @@ body {
 
 /* Keyboard focus: always clearly visible, in the one accent colour */
 :focus-visible {
-  outline: 2px solid var(--color-red);
+  outline: 2px solid var(--red);
   outline-offset: 2px;
 }
 
@@ -100,7 +105,7 @@ body {
     height: 2.5rem;
     padding: 0 1rem;
     border-radius: var(--radius-sm);
-    background: var(--color-red);
+    background: var(--red);
     color: #161719; /* 5.4:1 on the red */
     font-weight: 500;
     transition: background-color 0.2s var(--ease-out);
@@ -110,15 +115,15 @@ body {
   }
   /* Off by colour, not by fading the button: still readable. */
   .btn-primary:disabled {
-    background: var(--color-panel);
-    color: var(--color-muted);
+    background: var(--panel);
+    color: var(--muted);
     cursor: not-allowed;
   }
   /* The secondary action is plain text. */
   .link {
-    color: var(--color-fg);
+    color: var(--fg);
     text-decoration: underline;
-    text-decoration-color: var(--color-line);
+    text-decoration-color: var(--line);
     text-underline-offset: 3px;
     transition: text-decoration-color 0.2s var(--ease-out);
   }
@@ -127,19 +132,19 @@ body {
   }
   .field {
     width: 100%;
-    background: var(--color-panel);
-    border: 1px solid var(--color-line);
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: var(--radius-sm);
     padding: 0.5rem 0.75rem;
-    color: var(--color-fg);
+    color: var(--fg);
     transition: border-color 0.2s var(--ease-out);
   }
   .field::placeholder {
-    color: var(--color-muted);
+    color: var(--muted);
   }
   .field:focus {
     outline: none;
-    border-color: var(--color-red);
+    border-color: var(--red);
   }
   .sr-only-focusable:not(:focus) {
     position: absolute;
