@@ -2,6 +2,9 @@
 
 Run (after Phase E has written results/final.json and results/ablation.json):
     uv run python -m virallens.serving.web_data
+Before Phase E (so the site can be built and reviewed), write PLACEHOLDER numbers:
+    uv run python -m virallens.serving.web_data --placeholder
+The file then says "placeholder": true and the site labels every number as a placeholder.
 
 The website never hard-codes a metric: every number comes from this file, which is built from
 results/*.json and the clean tables. Only counts and metrics: no titles, descriptions, links or Ids.
@@ -55,6 +58,7 @@ def main() -> None:
     fm = final["metrics"][choice]
 
     site = {
+        "placeholder": False,
         "dataset": {
             "labelled_videos": len(train),
             "unlabelled_videos": len(val),
@@ -114,10 +118,62 @@ def main() -> None:
             for g, r in abl.items()
         ],
     }
+    write(site)
+
+
+def placeholder() -> dict:
+    """Same shape as the real file. Model metrics are obviously round made-up values; dataset counts are
+    the real facts. Everything is labelled "placeholder" on the site while this flag is true."""
+    m = {"value": 0.3, "lo": 0.25, "hi": 0.35}
+    groups = ["text", "handcrafted", "clip", "speech", "video", "no_speech", "all"]
+    return {
+        "placeholder": True,
+        "dataset": {
+            "labelled_videos": 106192,
+            "unlabelled_videos": 6000,
+            "videos_downloaded": 4500,
+            "per_decile": 450,
+            **LINK_TEST,
+        },
+        "text_model": {
+            "name": "LightGBM on text + simple features",
+            "n_test": 15930,
+            "srocc": m,
+            "baseline_srocc": {"value": 0.2, "lo": 0.15, "hi": 0.25},
+        },
+        "final": {
+            "name": "LightGBM (no_speech)",
+            "n": {"train": 3000, "val": 700, "test": 700},
+            "srocc": m,
+            "plcc": m,
+            "mae": {"value": 0.2, "lo": 0.19, "hi": 0.21},
+            "range_coverage": {"value": 0.8, "lo": 0.77, "hi": 0.83, "raw": 0.75, "width": 0.7},
+            "compared": {
+                k: {"val_srocc": 0.3, "test_srocc": 0.3, "lo": 0.25, "hi": 0.35} for k in ("lgbm", "fusion", "average")
+            },
+        },
+        "ablation": [
+            {
+                "group": g,
+                "label": LABELS[g],
+                "n_features": 10,
+                "val_srocc": 0.1 + 0.05 * i,
+                "value": 0.1 + 0.05 * i,
+                "lo": 0.05 + 0.05 * i,
+                "hi": 0.15 + 0.05 * i,
+            }
+            for i, g in enumerate(groups)
+        ],
+    }
+
+
+def write(site: dict) -> None:
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(site, indent=2) + "\n")
-    print(f"wrote {OUT.relative_to(ROOT)}")
+    print(f"wrote {OUT.relative_to(ROOT)} (placeholder: {site['placeholder']})")
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+
+    write(placeholder()) if "--placeholder" in sys.argv else main()

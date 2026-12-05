@@ -1,0 +1,154 @@
+{
+  "placeholder": true,
+  "dataset": {
+    "labelled_videos": 106192,
+    "unlabelled_videos": 6000,
+    "videos_downloaded": 4500,
+    "per_decile": 450,
+    "links_tested": 200,
+    "dead_share": 0.675,
+    "dead_by_decile": [
+      0.6,
+      0.65,
+      0.6,
+      0.55,
+      0.7,
+      0.45,
+      0.75,
+      0.8,
+      0.75,
+      0.9
+    ],
+    "alive_mean_ecr": 0.422,
+    "dead_mean_ecr": 0.535
+  },
+  "text_model": {
+    "name": "LightGBM on text + simple features",
+    "n_test": 15930,
+    "srocc": {
+      "value": 0.3,
+      "lo": 0.25,
+      "hi": 0.35
+    },
+    "baseline_srocc": {
+      "value": 0.2,
+      "lo": 0.15,
+      "hi": 0.25
+    }
+  },
+  "final": {
+    "name": "LightGBM (no_speech)",
+    "n": {
+      "train": 3000,
+      "val": 700,
+      "test": 700
+    },
+    "srocc": {
+      "value": 0.3,
+      "lo": 0.25,
+      "hi": 0.35
+    },
+    "plcc": {
+      "value": 0.3,
+      "lo": 0.25,
+      "hi": 0.35
+    },
+    "mae": {
+      "value": 0.2,
+      "lo": 0.19,
+      "hi": 0.21
+    },
+    "range_coverage": {
+      "value": 0.8,
+      "lo": 0.77,
+      "hi": 0.83,
+      "raw": 0.75,
+      "width": 0.7
+    },
+    "compared": {
+      "lgbm": {
+        "val_srocc": 0.3,
+        "test_srocc": 0.3,
+        "lo": 0.25,
+        "hi": 0.35
+      },
+      "fusion": {
+        "val_srocc": 0.3,
+        "test_srocc": 0.3,
+        "lo": 0.25,
+        "hi": 0.35
+      },
+      "average": {
+        "val_srocc": 0.3,
+        "test_srocc": 0.3,
+        "lo": 0.25,
+        "hi": 0.35
+      }
+    }
+  },
+  "ablation": [
+    {
+      "group": "text",
+      "label": "Text (title + description)",
+      "n_features": 10,
+      "val_srocc": 0.1,
+      "value": 0.1,
+      "lo": 0.05,
+      "hi": 0.15
+    },
+    {
+      "group": "handcrafted",
+      "label": "Hand-made video + audio",
+      "n_features": 10,
+      "val_srocc": 0.15000000000000002,
+      "value": 0.15000000000000002,
+      "lo": 0.1,
+      "hi": 0.2
+    },
+    {
+      "group": "clip",
+      "label": "CLIP (what it looks like)",
+      "n_features": 10,
+      "val_srocc": 0.2,
+      "value": 0.2,
+      "lo": 0.15000000000000002,
+      "hi": 0.25
+    },
+    {
+      "group": "speech",
+      "label": "Speech (Whisper)",
+      "n_features": 10,
+      "val_srocc": 0.25,
+      "value": 0.25,
+      "lo": 0.2,
+      "hi": 0.30000000000000004
+    },
+    {
+      "group": "video",
+      "label": "Video only (hand-made + CLIP)",
+      "n_features": 10,
+      "val_srocc": 0.30000000000000004,
+      "value": 0.30000000000000004,
+      "lo": 0.25,
+      "hi": 0.35
+    },
+    {
+      "group": "no_speech",
+      "label": "Everything but speech",
+      "n_features": 10,
+      "val_srocc": 0.35,
+      "value": 0.35,
+      "lo": 0.3,
+      "hi": 0.4
+    },
+    {
+      "group": "all",
+      "label": "Everything",
+      "n_features": 10,
+      "val_srocc": 0.4,
+      "value": 0.4,
+      "lo": 0.35000000000000003,
+      "hi": 0.45000000000000007
+    }
+  ]
+}

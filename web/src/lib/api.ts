@@ -54,6 +54,7 @@ export interface AnalyzeResult {
   similar: SimilarVideo[];
   video: VideoStats;
   model: { name: string; test_srocc: number; test_srocc_ci: number[]; range_coverage: number };
+  warnings: string[];
   disclaimer: string;
   seconds: number;
   tips: Tips | null;

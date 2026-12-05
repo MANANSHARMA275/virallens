@@ -3,6 +3,7 @@
 import { animate, motion, useMotionValue, useReducedMotion as useMotionReduced, useTransform } from "motion/react";
 import { useEffect } from "react";
 
+import { Ph } from "@/components/ui/Placeholder";
 import type { AnalyzeResult, Reason } from "@/lib/api";
 
 const rise = {
@@ -29,6 +30,7 @@ export function BigNumber({ value, className = "" }: { value: number; className?
         %
       </span>
       <span className="sr-only">{value} percent</span>
+      <Ph />
     </span>
   );
 }
@@ -51,6 +53,7 @@ export function RangeBar({ low, high, point, label = true }: { low: number; high
           <span>0</span>
           <span className="text-paper">
             80% range: {low} to {high}
+            <Ph />
           </span>
           <span>100</span>
         </div>
@@ -62,17 +65,17 @@ export function RangeBar({ low, high, point, label = true }: { low: number; high
 function ReasonCard({ r, i }: { r: Reason; i: number }) {
   const up = r.direction === "up";
   return (
-    <motion.li variants={rise} initial="hidden" animate="show" custom={i} className="flex flex-col justify-between rounded-2xl border border-line bg-ink-2 p-5">
-      <div className="flex items-start justify-between gap-4">
-        <p className="text-lg leading-snug">{r.label}</p>
-        <p className={`num shrink-0 text-lg ${up ? "text-accent" : "text-warn"}`}>
-          <span aria-hidden="true">{up ? "↑" : "↓"} </span>
-          {up ? "+" : "−"}
-          {Math.abs(r.effect_points).toFixed(1)}
-          <span className="sr-only">{up ? " points up" : " points down"}</span>
-        </p>
-      </div>
-      {r.value && <p className="num mt-4 text-sm text-muted">{r.value}</p>}
+    <motion.li variants={rise} initial="hidden" animate="show" custom={i} className="flex flex-col rounded-2xl border border-line bg-ink-2 p-5">
+      {/* Number on its own row: side by side with the label, five narrow cards wrapped the label one word per line. */}
+      <p className={`num text-2xl ${up ? "text-accent" : "text-warn"}`}>
+        <span aria-hidden="true">{up ? "↑" : "↓"} </span>
+        {up ? "+" : "−"}
+        {Math.abs(r.effect_points).toFixed(1)}
+        <Ph />
+        <span className="sr-only">{up ? " points up" : " points down"}</span>
+      </p>
+      <p className="mt-3 text-lg leading-snug">{r.label}</p>
+      {r.value && <p className="num mt-auto pt-4 text-sm text-muted">{r.value}</p>}
     </motion.li>
   );
 }
@@ -83,6 +86,15 @@ export default function ResultView({ result }: { result: AnalyzeResult }) {
     : "Rule-based tips built from your top reasons.";
   return (
     <div className="space-y-16" aria-live="polite">
+      {result.warnings?.length > 0 && (
+        <ul className="space-y-2">
+          {result.warnings.map((w) => (
+            <li key={w} role="note" className="rounded-xl border border-warn/50 bg-warn/10 p-4 text-lg">
+              {w}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="grid gap-8 md:grid-cols-12 md:items-end">
         <div className="md:col-span-5">
           <p className="label">Hook percentile</p>
@@ -127,7 +139,9 @@ export default function ResultView({ result }: { result: AnalyzeResult }) {
       )}
 
       <div>
-        <p className="label mb-5">5 videos in our dataset that look most like yours (stats only)</p>
+        <p className="label mb-5">
+          5 videos in our dataset that look most like yours (stats only) <Ph />
+        </p>
         <div className="overflow-x-auto">
           <table className="num w-full min-w-[560px] text-left text-sm">
             <thead className="text-muted">
@@ -166,7 +180,7 @@ export default function ResultView({ result }: { result: AnalyzeResult }) {
       </div>
 
       <p className="max-w-3xl text-sm text-muted">
-        {result.disclaimer} Model: {result.model.name}, test Spearman {result.model.test_srocc.toFixed(2)} [
+        <Ph /> {result.disclaimer} Model: {result.model.name}, test Spearman {result.model.test_srocc.toFixed(2)} [
         {result.model.test_srocc_ci[0].toFixed(2)}, {result.model.test_srocc_ci[1].toFixed(2)}]. Analysed in{" "}
         {result.seconds.toFixed(1)} s; your video was deleted after processing.
       </p>

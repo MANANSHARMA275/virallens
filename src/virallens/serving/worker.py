@@ -68,7 +68,11 @@ def _run(job_id: str, work, *paths: str) -> None:
 
 
 def add_tips(result: dict) -> dict:
-    """Hook for the LLM tips (Phase G). Returns the result unchanged until tips exist."""
+    """Three tips from the LLM (or the rule-based template when no LLM passes the checks)."""
+    from virallens.serving.explain import make_tips
+
+    t = make_tips(result)
+    result["tips"] = {"tips": t["tips"], "source": t["source"]}
     return result
 
 

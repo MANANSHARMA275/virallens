@@ -3,7 +3,8 @@
 import { useEffect, useRef } from "react";
 
 import SectionIntro from "@/components/ui/SectionIntro";
-import site from "@/data/site.json";
+import { Ph } from "@/components/ui/Placeholder";
+import { ph, site } from "@/lib/site";
 import { gsap } from "@/lib/gsap";
 import { useReducedMotion } from "@/lib/hooks";
 
@@ -21,52 +22,73 @@ function Metric({ label, value, lo, hi, note, fmt = (v: number) => v.toFixed(3) 
   return (
     <div className="bg-ink px-6 py-10 md:px-8">
       <p className="label">{label}</p>
-      <p className="num mt-4 text-[clamp(2.6rem,4.5vw,4rem)] leading-none">{fmt(value)}</p>
+      <p className="num mt-4 text-[clamp(2.6rem,4.5vw,4rem)] leading-none">
+        {fmt(value)}
+        <Ph />
+      </p>
       <p className="num mt-3 text-sm text-muted">
         95% CI [{fmt(lo)}, {fmt(hi)}]
+        <Ph />
       </p>
       <p className="mt-4 text-base leading-snug text-paper/75">{note}</p>
     </div>
   );
 }
 
-/** Ablation: test Spearman per feature group, bars with 95% interval whiskers. */
+/** Ablation: test Spearman per feature group, bars with 95% interval whiskers.
+ * HTML, not SVG: an SVG shrinks its text with the screen (unreadable on a phone), while HTML rows can put
+ * the long labels above the bars on small screens and beside them on large ones. */
 function Ablation() {
   const rows = [...site.ablation].sort((a, b) => b.value - a.value);
   const max = Math.max(0.6, ...rows.map((r) => r.hi));
-  const W = 1000;
-  const ROW = 52;
-  const L = 300;
-  const sx = (v: number) => L + (Math.max(0, v) / max) * (W - L - 70);
+  const pos = (v: number) => (Math.max(0, v) / max) * 100;
+  const chosen = site.final.name.match(/\((.*)\)/)?.[1];
+  const ticks = [0, 0.2, 0.4, 0.6].filter((t) => t <= max);
+  const track = "relative h-6 flex-1";
+  const valueCol = "w-[7.5rem] shrink-0";
   return (
-    <svg viewBox={`0 0 ${W} ${rows.length * ROW + 40}`} className="h-auto w-full" role="img" aria-labelledby="abl-title abl-desc">
-      <title id="abl-title">Ablation: test Spearman correlation by feature group</title>
-      <desc id="abl-desc">{rows.map((r) => `${r.label}: ${r.value} (95% CI ${r.lo} to ${r.hi})`).join("; ")}</desc>
-      {[0, 0.2, 0.4, 0.6].filter((t) => t <= max).map((t) => (
-        <g key={t}>
-          <line x1={sx(t)} x2={sx(t)} y1={0} y2={rows.length * ROW} stroke="rgb(236 233 226 / 0.1)" />
-          <text x={sx(t)} y={rows.length * ROW + 28} textAnchor="middle" fill="#9a9a93" fontSize="14" fontFamily="var(--font-mono)">
-            {t.toFixed(1)}
-          </text>
-        </g>
-      ))}
-      {rows.map((r, i) => {
-        const y = i * ROW + 12;
-        const hit = r.group === site.final.name.match(/\((.*)\)/)?.[1];
-        return (
-          <g key={r.group}>
-            <text x={L - 16} y={y + 20} textAnchor="end" fill={hit ? "#d4ff3a" : "#ece9e2"} fontSize="17" fontFamily="var(--font-serif)">
-              {r.label}
-            </text>
-            <rect className="abl-bar" x={L} y={y + 4} width={sx(r.value) - L} height="22" rx="3" fill={hit ? "#d4ff3a" : "#3a3a40"} />
-            <line className="abl-ci" x1={sx(r.lo)} x2={sx(r.hi)} y1={y + 15} y2={y + 15} stroke="#ece9e2" strokeWidth="2" />
-            <text className="abl-ci" x={sx(r.hi) + 10} y={y + 20} fill="#9a9a93" fontSize="14" fontFamily="var(--font-mono)">
-              {r.value.toFixed(3)}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
+    <div role="img" aria-labelledby="abl-title" aria-describedby="abl-desc">
+      <p id="abl-title" className="sr-only">Ablation: test Spearman correlation by feature group</p>
+      <p id="abl-desc" className="sr-only">
+        {rows.map((r) => `${r.label}: ${r.value} (95% CI ${r.lo} to ${r.hi})`).join("; ")}
+      </p>
+      <ul aria-hidden="true" className="space-y-5 md:space-y-3">
+        {rows.map((r) => {
+          const hit = r.group === chosen;
+          return (
+            <li key={r.group} className="grid gap-2 md:grid-cols-[16rem_1fr] md:items-center md:gap-6">
+              <span className={`text-lg leading-tight md:text-right ${hit ? "text-accent" : "text-paper"}`}>{r.label}</span>
+              <div className="flex items-center gap-3">
+                <div className={track}>
+                  {ticks.map((t) => (
+                    <span key={t} className="absolute inset-y-[-6px] w-px bg-paper/10" style={{ left: `${pos(t)}%` }} />
+                  ))}
+                  <div className="abl-bar absolute inset-y-0 left-0 rounded-[3px]" style={{ width: `${pos(r.value)}%`, background: hit ? "#d4ff3a" : "#3a3a40" }} />
+                  <div className="abl-ci absolute top-1/2 h-[2px] -translate-y-1/2 bg-paper" style={{ left: `${pos(r.lo)}%`, width: `${pos(r.hi) - pos(r.lo)}%` }} />
+                </div>
+                <span className={`abl-ci num text-sm text-muted ${valueCol}`}>
+                  {r.value.toFixed(3)}
+                  <Ph />
+                </span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div aria-hidden="true" className="mt-3 grid md:grid-cols-[16rem_1fr] md:gap-6">
+        <span className="hidden md:block" />
+        <div className="flex gap-3">
+          <div className={`${track} h-5`}>
+            {ticks.map((t) => (
+              <span key={t} className="num absolute -translate-x-1/2 text-sm text-muted" style={{ left: `${pos(t)}%` }}>
+                {t.toFixed(1)}
+              </span>
+            ))}
+          </div>
+          <span className={valueCol} />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -153,14 +175,14 @@ export default function Results() {
       </SectionIntro>
 
       <div className="mx-auto mt-16 grid max-w-[1400px] gap-px border-y border-line bg-line md:grid-cols-4">
-        <Metric label="Ranking (Spearman)" {...F.srocc} note={`Does the model put ${F.n.test} unseen videos in the right order? 0 = random, 1 = perfect.`} />
+        <Metric label="Ranking (Spearman)" {...F.srocc} note={`Does the model put ${ph(F.n.test)} unseen videos in the right order? 0 = random, 1 = perfect.`} />
         <Metric label="Linear fit (Pearson)" {...F.plcc} note="How well predicted and true hook scores line up." />
         <Metric label="Average error" {...F.mae} note="Mean distance from the true score, on the 0-1 scale. Always guessing 0.5 scores 0.25." />
         <Metric
           label="80% range coverage"
           {...F.range_coverage}
           fmt={pct}
-          note={`Share of test videos whose true score fell inside their range (target 80%; ${pct(F.range_coverage.raw)} before calibration).`}
+          note={`Share of test videos whose true score fell inside their range (target 80%; ${ph(pct(F.range_coverage.raw))} before calibration).`}
         />
       </div>
 
@@ -168,20 +190,25 @@ export default function Results() {
         <div className="md:col-span-4">
           <h3 className="display text-[clamp(2.2rem,3.5vw,3.4rem)]">What actually predicts a hook?</h3>
           <p className="mt-6 text-lg leading-snug text-paper/80">
-            Ablation: the same model trained on one kind of information at a time, on the {F.n.test} test videos.
+            Ablation: the same model trained on one kind of information at a time, on the {F.n.test}
+            <Ph /> test videos.
             The highlighted bar is what the app uses. Whiskers show the 95% interval: where they overlap, the
             difference may be luck.
           </p>
           <p className="mt-6 text-lg leading-snug text-paper/80">
             On all {site.text_model.n_test.toLocaleString("en-US")} test videos, text alone reaches{" "}
             <span className="num">{site.text_model.srocc.value}</span> [{site.text_model.srocc.lo},{" "}
-            {site.text_model.srocc.hi}], against <span className="num">{site.text_model.baseline_srocc.value}</span>{" "}
+            {site.text_model.srocc.hi}]
+            <Ph />, against <span className="num">{site.text_model.baseline_srocc.value}</span>
+            <Ph />{" "}
             for the best simple baseline.
           </p>
           {cmp.fusion && (
             <p className="mt-6 text-lg leading-snug text-paper/80">
               A small PyTorch fusion network scored <span className="num">{cmp.fusion.test_srocc}</span> [{cmp.fusion.lo},{" "}
-              {cmp.fusion.hi}]; averaging it with LightGBM, <span className="num">{cmp.average.test_srocc}</span>.
+              {cmp.fusion.hi}]
+              <Ph />; averaging it with LightGBM, <span className="num">{cmp.average.test_srocc}</span>
+              <Ph />.
             </p>
           )}
         </div>
@@ -193,8 +220,12 @@ export default function Results() {
 
       <div className="mx-auto mt-28 max-w-[1400px] px-6 md:px-10">
         <h3 className="display text-[clamp(2.2rem,3.5vw,3.4rem)]">How it fits together</h3>
-        <figure className="arch-wrap mt-10">
-          <Architecture />
+        {/* A diagram can't reflow like text, so on a phone it keeps a readable width and scrolls sideways. */}
+        <figure tabIndex={0} aria-label="Architecture diagram (scrolls sideways on small screens)" className="arch-wrap mt-10 -mx-6 overflow-x-auto px-6 md:mx-0 md:px-0">
+          <div className="min-w-[760px]">
+            <Architecture />
+          </div>
+          <figcaption className="label mt-3 md:hidden">Swipe to see the whole diagram →</figcaption>
         </figure>
       </div>
     </section>
