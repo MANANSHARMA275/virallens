@@ -26,6 +26,7 @@ os.environ["CELERY_EAGER"] = "1"
 os.environ["DATABASE_URL"] = f"sqlite:///{_TMP / 'jobs.sqlite'}"
 os.environ["UPLOAD_DIR"] = str(_TMP / "uploads")
 os.environ["LLM_PROVIDER"] = "template"
+os.environ["RATE_LIMIT_PER_HOUR"] = "1000"  # the API tests upload many times; test_rate_limit_* use their own limiter
 
 
 def run_isolated(code: str) -> None:

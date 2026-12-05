@@ -48,6 +48,12 @@
   Compare (original vs first 2 s cut): 79 vs 75 -> "too close to call" (threshold 12 points), 18 s.
   28 screenshots (1440 + 390 px) -> ~/Desktop/milestone-b.zip. Problem found: the LLM tip leaked a field name
   ("effect_points: 27.9") -> fixed in R5.
+- R5 hardening: per-IP rate limit (RATE_LIMIT_PER_HOUR, default 10; a compare counts 2; 429 + Retry-After;
+  uvicorn --proxy-headers so it sees visitors, not Caddy); uploads deleted after every job (success or failure,
+  both compare files) plus a cleanup of files older than UPLOAD_MAX_AGE_SECONDS (1 h) on each upload and at
+  worker start; CORS allow-list from WEB_ORIGINS; worker concurrency 1; the API never imports the models
+  (test); /health. LLM tips with field names or JSON brackets now fall back to the rule-based tips (test).
+  60 fast tests pass. Tips from llama3.2:3b are correct but generic (a small local model).
 - T6 parity test (10 val videos): handcrafted, text, CLIP (cosine >= 0.999) and text score match; predictions
   mean difference 0.0047, max 0.022. README and docs/learn/STUDY_GUIDE.md written.
 

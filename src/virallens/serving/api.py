@@ -17,13 +17,14 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 from virallens.serving import db
+from virallens.serving.ratelimit import RateLimiter
 from virallens.serving.schemas import AnalyzeForm, CompareForm, ErrorResponse, Health, JobCreated, JobResponse
 from virallens.serving.settings import settings
-from virallens.serving.uploads import UploadError, accept
+from virallens.serving.uploads import UploadError, accept, cleanup_old
 
 app = FastAPI(
     title="ViralLens API",
@@ -37,7 +38,27 @@ app.add_middleware(
     CORSMiddleware, allow_origins=settings.web_origins, allow_methods=["GET", "POST"], allow_headers=["*"]
 )
 
-ERRORS = {413: {"model": ErrorResponse}, 415: {"model": ErrorResponse}, 422: {"model": ErrorResponse}}
+ERRORS = {
+    413: {"model": ErrorResponse},
+    415: {"model": ErrorResponse},
+    422: {"model": ErrorResponse},
+    429: {"model": ErrorResponse},
+}
+limiter = RateLimiter(settings.rate_limit_per_hour)
+
+
+def _limit(request: Request, cost: int) -> None:
+    """Refuse (429) before reading the upload if this IP used its analyses for the hour."""
+    ip = request.client.host if request.client else "unknown"
+    if not limiter.allow(ip, cost):
+        wait = limiter.retry_after(ip)
+        raise HTTPException(
+            429,
+            f"Too many analyses from your network: the limit is {limiter.per_hour} per hour. "
+            f"Please try again in about {max(1, wait // 60)} minutes.",
+            headers={"Retry-After": str(wait)},
+        )
+    cleanup_old()  # cheap (one folder listing): removes uploads older than an hour, if any were left
 
 
 def _accept(video: UploadFile):
@@ -62,19 +83,24 @@ def _broker_ok() -> bool:
 
 @app.get("/health", response_model=Health)
 def health() -> Health:
-    from virallens.serving.pipeline import MODEL_DIR
-
-    checks = {"database": db.ping(), "broker": _broker_ok(), "model_bundle": (MODEL_DIR / "meta.json").exists()}
+    # Only checks the bundle file exists: models are loaded by the worker, never by the API.
+    checks = {
+        "database": db.ping(),
+        "broker": _broker_ok(),
+        "model_bundle": (settings.model_dir / "meta.json").exists(),
+    }
     return Health(status="ok" if all(checks.values()) else "degraded", **checks)
 
 
 @app.post("/analyze", response_model=JobCreated, status_code=202, responses=ERRORS)
 def analyze(
+    request: Request,
     video: Annotated[UploadFile, File(description=".mp4 or .mov, at most 100 MB, 5-90 s")],
     form: Annotated[AnalyzeForm, Form()],
 ) -> JobCreated:
     from virallens.serving.worker import analyze_task
 
+    _limit(request, cost=1)
     path = _accept(video)
     job_id = db.create_job("analyze")
     analyze_task.delay(job_id, str(path), _blank(form.title), _blank(form.description))
@@ -83,12 +109,14 @@ def analyze(
 
 @app.post("/compare", response_model=JobCreated, status_code=202, responses=ERRORS)
 def compare(
+    request: Request,
     video_a: Annotated[UploadFile, File(description="Edit A")],
     video_b: Annotated[UploadFile, File(description="Edit B")],
     form: Annotated[CompareForm, Form()],
 ) -> JobCreated:
     from virallens.serving.worker import compare_task
 
+    _limit(request, cost=2)  # a compare runs two analyses
     path_a = _accept(video_a)
     try:
         path_b = _accept(video_b)

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 import uuid
 from pathlib import Path
 
@@ -102,3 +103,18 @@ def accept(src, filename: str | None, content_type: str | None) -> Path:
         path.unlink(missing_ok=True)
         raise
     return path
+
+
+def cleanup_old(max_age_s: int | None = None, folder: Path | None = None) -> int:
+    """Delete uploads older than max_age_s (default 1 hour). The worker deletes each file right after its
+    job; this catches anything left behind (a crashed worker, a job that never ran). Returns the count."""
+    folder = Path(folder or settings.upload_dir)
+    max_age_s = settings.upload_max_age_s if max_age_s is None else max_age_s
+    if not folder.exists():
+        return 0
+    cutoff, n = time.time() - max_age_s, 0
+    for p in folder.iterdir():
+        if p.is_file() and p.stat().st_mtime < cutoff:
+            p.unlink(missing_ok=True)
+            n += 1
+    return n
