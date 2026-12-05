@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Analyze a video" };
+import AnalyzeTool from "@/components/tools/AnalyzeTool";
 
-// Stub (D1): the real page comes in a later step of the redesign.
+export const metadata: Metadata = {
+  title: "Analyze a video",
+  description: "Upload a short video and see how its first seconds rank against 4,500 Snapchat Spotlight videos.",
+};
+
 export default function AnalyzePage() {
-  return (
-    <div className="mx-auto max-w-[1280px] px-5 py-16 md:px-8">
-      <h1 className="heading text-2xl">Analyze a video</h1>
-    </div>
-  );
+  return <AnalyzeTool />;
 }
