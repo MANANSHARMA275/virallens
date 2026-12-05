@@ -129,10 +129,12 @@
   mean 0.0047); section 11: push with `git -c credential.helper= push origin main` and a token.
 
 ## In progress / next
-- Not done today (ran out of time after the STOP and the Whisper investigation): the real-stack run (API +
-  Celery + Redis + Postgres + web) with 3 analyses + 1 compare, milestone-b screenshots and zip, Docker build
-  and `docker stats`, T7 hardening (rate limit, upload cleanup job, CORS from env check), deploy/README.md,
-  MODEL_CARD.md, DATA_CARD update, RESUME, INTERVIEW_PREP, DEMO_SCRIPT update, fresh-clone check, Lighthouse.
+- LONG RUN 6 (P1-P7) finished on 6 Dec; all commits are local. Next, for Manan: push (deploy/README.md section
+  11), then deploy (sections 1-10, needs your AWS and Vercel accounts), ending with the parity test on the server.
+- Optional later: data/videos can be deleted once the parity kit has been built for the server (not deleted).
+- The P7 check: ruff + 67 fast tests pass; web lint, typecheck and production build pass; a fresh clone with
+  CI's exact install (`uv sync --frozen --no-default-groups --group dev`) passes (66 passed, 1 skipped: the
+  model bundle isn't in git). 30 screenshots (8 sections x 1440 + 390 px) -> ~/Desktop/final-screens.zip.
 
 ## Key numbers
 - train 106,192 / val_data 6,000 rows; no duplicate Ids; no Ids shared between files.
@@ -177,6 +179,9 @@
   [0.510, 0.628] vs 0.595 on all (drop 0.027, below the 0.03 note threshold; still listed as a limit).
 - Handcrafted video/audio (train subset, Spearman with ECR): silence in first 3 s -0.18, seconds to first cut -0.16,
   loudness in first 3 s +0.15, cuts +0.15.
+- Serving and shipping (6 Dec): parity on the Mac and in Docker (ffmpeg 9.1) mean 0.0047, max 0.022; robustness
+  Spearman 0.991; backend image 3.67 GB (OrbStack, arm64), worker ~1.4 GB RAM; Lighthouse mobile (3 runs)
+  performance 100, TBT 10-20 ms, LCP 0.8 s, accessibility 96; home-page JS up front 233 KB gzip (was 520 KB).
 
 ## Problems found (and what we did)
 Numbered in the order they happened. *Learning* = the lesson to remember.

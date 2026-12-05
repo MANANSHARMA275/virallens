@@ -157,7 +157,7 @@ The numbered notes in this folder (01-22) go deeper on each step.
   rewritten and the rest kept out of git.
 - **Interview:** Why mount models instead of baking them into the image? What does CI run, and what does it skip?
 
-## 22. Problems 22-25 from the last day (full list: PROGRESS.md)
+## 22. Problems 22-30 from the last days (full list: PROGRESS.md)
 - **22. Whisper not reproducible.** On ~38% of videos Whisper falls back to random sampling, and mlx-whisper
   is Mac-only. Speech was dropped from the served model. *Learning:* check that every input can be recomputed
   identically, on the server's OS, before trusting its gain.
@@ -171,6 +171,23 @@ The numbered notes in this folder (01-22) go deeper on each step.
 - **25. The workflow-permission push.** GitHub refused changes to `.github/workflows/` without the `workflow`
   token scope. *Learning:* check `gh auth status` and token scopes before pushing CI changes.
   *Interview:* Why does GitHub treat workflow files specially?
+- **26. The LLM tip leaked a field name** ("... (effect_points: 27.9)"). Tips with field names or JSON brackets
+  now fall back to the rule-based tips. *Learning:* an LLM copies what it sees; check the output's form too.
+  *Interview:* What three checks guard the LLM tips, and what can still get through?
+- **27. Docker on this Mac.** No Docker Desktop, no compose plugin, a leftover credential helper: colima and a
+  project-only Docker config; now OrbStack. *Learning:* keep tool settings per project, so nothing global breaks.
+  *Interview:* What is a Docker "context", and what does DOCKER_HOST change?
+- **28. CI red, Mac green.** CI installs only the serving packages; a test imported training code (MLflow).
+  *Learning:* run CI's exact install in a fresh clone before pushing. *Interview:* Why can a full local
+  environment hide a missing-dependency bug?
+- **29. Hidden system libraries.** Removing Debian's ffmpeg also removed libgomp (LightGBM) and libGL/libxcb
+  (OpenCV), which it had installed as side effects. Now explicit, plus an import check during the build.
+  *Learning:* `ldd` shows a compiled file's libraries; fail the build, not the first user.
+  *Interview:* Why did the image work before, and how did you find every missing library at once?
+- **30. The LLM "rephrased" by deleting the numbers.** Asked only to rephrase, llama3.2:3b dropped every number
+  and once flipped a tip's meaning. Rephrasings must now keep the rule-based tips' numbers; rules are the
+  server default. *Learning:* test a guard on what the model really does. *Interview:* Why are rule-based tips
+  the default, and what check would still miss a meaning flip?
 
 ---
 
