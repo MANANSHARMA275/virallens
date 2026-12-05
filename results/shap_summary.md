@@ -1,5 +1,8 @@
 # SHAP summary: lgbm_tabular+tfidf+minilm|lr=0.02
 
+> **Superseded (5 Dec):** this model used `is_bolt_domain`, removed in the train/serve skew audit. The
+> retrained text model is in `results/text_model.json`; the reasons shown in the app come from the Phase E model.
+
 Mean |SHAP| on 3,000 validation videos: the average size of a feature's push on the predicted ECR (up or down).
 
 ![SHAP summary](shap_summary.png)

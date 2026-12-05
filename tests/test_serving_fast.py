@@ -27,12 +27,13 @@ def test_reason_text_is_plain_and_signed():
     assert r["text"] == "Time to the first cut (4.2 s) lowers the predicted hook by about 3.4 points."
     assert r["direction"] == "down" and r["effect_points"] == -3.4
     g = pipeline.describe("clip_pc", None, 0.02)
-    assert g["label"] == "What the video looks like overall" and g["direction"] == "up"
+    assert g["label"] == "Visual content (what the video looks like)" and g["direction"] == "up"
 
 
 def test_pca_parts_are_summed_into_one_reason():
     assert pipeline.reason_key("clip_pc7") == "clip_pc"
-    assert pipeline.reason_key("text_pc0") == "text_pc"
+    assert pipeline.reason_key("speech_pc0") == "speech_pc"
+    assert pipeline.reason_key("has_speech") == "speech_pc"  # "someone speaks" counts with the speech content
     assert pipeline.reason_key("cuts_first3s") == "cuts_first3s"
 
 

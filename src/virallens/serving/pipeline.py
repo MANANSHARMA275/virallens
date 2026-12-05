@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import os
 import pickle
+import tempfile
 import time
 from dataclasses import dataclass
 from functools import lru_cache
@@ -36,6 +37,7 @@ from virallens.features.tabular import build as build_tabular
 from virallens.features.text import combined_text, embed
 from virallens.features.text import load_model as load_minilm
 from virallens.features.video import video_features
+from virallens.serving.normalize import normalize
 
 ROOT = Path(__file__).resolve().parents[3]
 MODEL_DIR = Path(os.environ.get("VIRALLENS_MODEL_DIR", ROOT / "models" / "serving"))
@@ -57,13 +59,14 @@ class Bundle:
     q10: object  # ... for the 10th percentile
     q90: object  # ... for the 90th percentile
     pcas: dict
-    index: object  # faiss index over the subset's CLIP vectors
-    stats: pd.DataFrame  # one row per indexed video: decile, duration, cuts, audio (no Ids)
+    vectors: np.ndarray  # unit-length CLIP vectors of the TRAIN-split videos (look-alike search)
+    stats: pd.DataFrame  # one row per indexed video: hook score, decile, duration, cuts, audio (no Ids)
+    text_model: object  # lightgbm.Booster: the text-only model, whose score is one input of the video model
+    tfidf: object  # the TF-IDF vectorizer fitted on train text (for the text model)
 
 
 @lru_cache(maxsize=1)
 def load_bundle(model_dir: str | None = None) -> Bundle:
-    import faiss
     import lightgbm as lgb
 
     d = Path(model_dir) if model_dir else MODEL_DIR
@@ -77,9 +80,16 @@ def load_bundle(model_dir: str | None = None) -> Bundle:
         q10=lgb.Booster(model_file=str(d / "lgbm_q10.txt")),
         q90=lgb.Booster(model_file=str(d / "lgbm_q90.txt")),
         pcas=pcas,
-        index=faiss.read_index(str(d / "similar.faiss")),
+        vectors=np.load(d / "similar_vectors.npy"),
         stats=pd.read_parquet(d / "similar_stats.parquet"),
+        text_model=lgb.Booster(model_file=str(d / "lgbm_text.txt")),
+        tfidf=_load_pickle(d / "tfidf.pkl"),
     )
+
+
+def _load_pickle(path: Path):
+    with open(path, "rb") as f:
+        return pickle.load(f)
 
 
 @lru_cache(maxsize=1)
@@ -151,6 +161,7 @@ def extract_features(
     return {
         "handcrafted": hand,
         "tabular": tab,
+        "text": text[0],  # used only to compute text_score below; never returned or stored
         "txt": txt,
         "clip_all": clip_all[0],
         "clip_hook": clip_hook[0],
@@ -159,14 +170,25 @@ def extract_features(
     }
 
 
+def text_score(feats: dict, bundle: Bundle) -> float:
+    """The text model's prediction for this title + description: built with the same features_matrix()
+    as training rows (tabular + TF-IDF + MiniLM), from the same fitted TF-IDF."""
+    from virallens.features.tabular import FEATURES
+    from virallens.models.text_model import features_matrix
+
+    tab = np.array([[feats["tabular"][k] for k in FEATURES]], dtype=np.float32)
+    X = features_matrix(tab, [feats["text"]], feats["txt"].reshape(1, -1), bundle.tfidf)
+    return float(np.clip(bundle.text_model.predict(X)[0], 0, 1))
+
+
 def model_row(feats: dict, bundle: Bundle) -> pd.DataFrame:
     """Raw features -> the one-row table the LightGBM models were trained on (PCAs applied)."""
     raw = {
-        **feats["tabular"],
         **{k: feats["handcrafted"].get(k, np.nan) for k in bundle.meta["handcrafted"]},
+        "text_score": text_score(feats, bundle),
         "has_speech": feats["has_speech"],
     }
-    for prefix, vec in (("txt_", feats["txt"]), ("clip_all_", feats["clip_all"]), ("asr_", feats["asr"])):
+    for prefix, vec in (("clip_all_", feats["clip_all"]), ("asr_", feats["asr"])):
         raw.update({f"{prefix}{i}": float(v) for i, v in enumerate(vec)})
     df = pd.DataFrame([raw])
     out = pd.concat([df] + apply_pcas(df, bundle.pcas), axis=1)
@@ -178,9 +200,8 @@ def model_row(feats: dict, bundle: Bundle) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 # feature -> (label, how to show its value). PCA parts of one embedding are summed into one reason.
 GROUPS = {
-    "text_pc": "What your title and description are about",
-    "clip_pc": "What the video looks like overall",
-    "speech_pc": "What is said in the video",
+    "clip_pc": "Visual content (what the video looks like)",
+    "speech_pc": "Speech (what is said, and whether anyone speaks)",
 }
 LABELS = {
     "has_title": ("Having a title", lambda v: "yes" if v else "no"),
@@ -190,7 +211,6 @@ LABELS = {
     "title_word_count": ("Words in the title", lambda v: f"{v:.0f}"),
     "hashtag_count": ("Hashtags", lambda v: f"{v:.0f}"),
     "duration_s": ("Video length", lambda v: f"{v:.1f} s"),
-    "fps": ("Frame rate", lambda v: f"{v:.0f} fps"),
     "is_vertical": ("Vertical format", lambda v: "yes" if v else "no"),
     "cuts": ("Number of cuts", lambda v: f"{v:.0f}"),
     "cuts_per_min": ("Editing pace", lambda v: f"{v:.0f} cuts per minute"),
@@ -209,10 +229,15 @@ LABELS = {
     "silence_share_first3s": ("Silence in the first 3 seconds", lambda v: f"{v:.0%}"),
     "tempo_bpm": ("Music tempo", lambda v: f"{v:.0f} BPM"),
     "has_speech": ("Someone speaks", lambda v: "yes" if v else "no"),
+    "text_score": ("Your title and description", lambda v: f"{v * 100:.0f}/100 on their own"),
 }
 
 
 def reason_key(feature: str) -> str:
+    """Which reason a model column counts towards: PCA parts of one embedding are one reason, and
+    "someone speaks" belongs with the speech content."""
+    if feature == "has_speech":
+        return "speech_pc"
     return next((g for g in GROUPS if feature.startswith(g)), feature)
 
 
@@ -255,7 +280,11 @@ def top_reasons(contrib: dict[str, float], row: pd.DataFrame, n: int = N_REASONS
 # ---------------------------------------------------------------------------
 def similar_videos(clip_all: np.ndarray, bundle: Bundle, k: int = N_SIMILAR) -> list[dict]:
     q = (clip_all / np.linalg.norm(clip_all)).astype(np.float32).reshape(1, -1)
-    scores, hits = bundle.index.search(q, k)
+    # Exact search: cosine with every train video (vectors are length 1), best k. Same maths as FAISS
+    # IndexFlatIP, without loading FAISS next to LightGBM (macOS OpenMP clash; see virallens/__init__.py).
+    sims = (bundle.vectors @ q.T)[:, 0]
+    hits = np.argsort(-sims)[:k].reshape(1, -1)
+    scores = sims[hits]
     return [
         {
             "similarity": round(float(s), 3),
@@ -292,7 +321,10 @@ def analyze_video(path: str | Path, title: str | None = None, description: str |
     """Hook percentile, 80% range, top reasons and similar-video stats for one video file."""
     t0 = time.time()
     bundle = load_bundle()
-    feats = extract_features(path, title, description, uses_speech=bundle.meta["uses_speech"])
+    with tempfile.TemporaryDirectory() as tmp:
+        # Training-format copy first (480 px wide, <=30 fps, H.264/AAC); deleted with the temp folder.
+        video = normalize(path, tmp)
+        feats = extract_features(video, title, description, uses_speech=bundle.meta["uses_speech"])
     row = model_row(feats, bundle)
     point, lo, hi = predict(row, bundle)
     contrib = contributions(row, bundle)
@@ -301,7 +333,7 @@ def analyze_video(path: str | Path, title: str | None = None, description: str |
     def num(v, nd=1):
         return None if v is None or (isinstance(v, float) and np.isnan(v)) else round(float(v), nd)
 
-    test = bundle.meta["metrics"]["lgbm"]
+    test = bundle.meta["metrics"]["test"]
     return {
         "hook_percentile": round(point * 100),
         "headline": f"Your hook is better than about {round(point * 100)}% of short videos in our dataset.",
@@ -320,22 +352,25 @@ def analyze_video(path: str | Path, title: str | None = None, description: str |
             "has_description": int(feats["tabular"]["has_description"]),
         },
         "model": {
-            "name": f"LightGBM ({bundle.meta['group']})",
-            "test_srocc": round(test["test_srocc"], 3),
-            "test_srocc_ci": [round(test["test_srocc_lo"], 3), round(test["test_srocc_hi"], 3)],
-            "range_coverage": round(bundle.meta["range_test"]["coverage"], 3),
+            "name": f"LightGBM: {bundle.meta['choice_label']}",
+            "test_srocc": round(test["srocc"], 3),
+            "test_srocc_ci": [round(test["srocc_lo"], 3), round(test["srocc_hi"], 3)],
+            "range_coverage": round(bundle.meta["metrics"]["range_test"]["coverage"], 3),
         },
         "warnings": warnings_for(h),
         "disclaimer": DISCLAIMER,
         "seconds": round(time.time() - t0, 1),
-        "_contrib": contrib,  # used by compare(); the API strips fields starting with "_"
+        "_contrib": contrib,
+        "_too_close_points": bundle.meta[
+            "too_close_points"
+        ],  # used by compare(); the API strips fields starting with "_"
     }
 
 
 # ---------------------------------------------------------------------------
 # Compare two edits
 # ---------------------------------------------------------------------------
-TOO_CLOSE_OVERLAP = 0.75  # ranges sharing >= 75% of their combined span are "too close to call"
+DEFAULT_TOO_CLOSE_POINTS = 5.0  # only used if a result lacks the bundle's measured threshold (e.g. old bundles)
 
 
 def range_overlap(a: dict, b: dict) -> float:
@@ -349,7 +384,10 @@ def compare_results(a: dict, b: dict) -> dict:
     """Which edit's hook is predicted stronger, and why; honest when the ranges overlap a lot."""
     overlap = range_overlap(a["range"], b["range"])
     diff = a["hook_percentile"] - b["hook_percentile"]
-    too_close = overlap >= TOO_CLOSE_OVERLAP or diff == 0
+    # Below this predicted difference, val pairs were ordered correctly less than 65% of the time
+    # (measured in models/final.py); the range overlap is reported but no longer decides.
+    threshold = a.get("_too_close_points", DEFAULT_TOO_CLOSE_POINTS)
+    too_close = abs(diff) < threshold
     winner = None if too_close else ("a" if diff > 0 else "b")
     # Why: the reasons whose push differs most between the two edits, in the winner's favour.
     ca, cb = a.get("_contrib", {}), b.get("_contrib", {})
@@ -363,8 +401,8 @@ def compare_results(a: dict, b: dict) -> dict:
         why.append(f"{label}: about {gaps[k]:.1f} points in favour of edit {'A' if sign > 0 else 'B'}.")
     if too_close:
         verdict = (
-            f"Too close to call: edit A scores {a['hook_percentile']} and edit B {b['hook_percentile']}, "
-            f"and their 80% ranges overlap by {overlap:.0%}."
+            f"Too close to call: edit A scores {a['hook_percentile']} and edit B {b['hook_percentile']}. "
+            f"Differences under {threshold:.0f} points are ordered correctly less than 65% of the time."
         )
     else:
         w = "A" if winner == "a" else "B"
@@ -377,6 +415,7 @@ def compare_results(a: dict, b: dict) -> dict:
         "too_close": too_close,
         "difference_points": abs(diff),
         "range_overlap": round(overlap, 2),
+        "threshold_points": threshold,
         "verdict": verdict,
         "why": why,
     }

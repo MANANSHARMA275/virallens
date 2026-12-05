@@ -12,7 +12,8 @@ import pandas as pd
 from sklearn.decomposition import PCA
 
 # name -> (column prefix of the raw embedding, number of PCA components to keep)
-PCA_SPECS = {"text": ("txt_", 32), "clip": ("clip_all_", 32), "speech": ("asr_", 16)}
+# (The text side reaches the video models as ONE number, the text model's score, so no text PCA.)
+PCA_SPECS = {"clip": ("clip_all_", 32), "speech": ("asr_", 32)}
 
 
 def fit_pcas(df: pd.DataFrame) -> dict[str, PCA]:

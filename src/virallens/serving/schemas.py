@@ -49,6 +49,7 @@ class SimilarVideo(BaseModel):
     """Stats only: never a frame, title, description, link or Id of someone else's video."""
 
     similarity: float
+    hook_score: int = Field(ge=0, le=100)  # that video's real hook score (ECR x 100)
     hook_decile: int = Field(ge=1, le=10)
     duration_s: float
     cuts_first3s: int
@@ -98,6 +99,7 @@ class Comparison(BaseModel):
     too_close: bool
     difference_points: int
     range_overlap: float
+    threshold_points: float  # differences below this are "too close to call" (measured on val pairs)
     verdict: str
     why: list[str]
 

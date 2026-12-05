@@ -36,7 +36,16 @@ def fake_result(percentile: int, low: int, high: int, contrib: dict | None = Non
                 "text": "Cuts in the first 3 seconds (2) raises the predicted hook by about 3.1 points.",
             }
         ],
-        "similar": [{"similarity": 0.91, "hook_decile": 7, "duration_s": 9.5, "cuts_first3s": 1, "has_audio": 1}],
+        "similar": [
+            {
+                "similarity": 0.91,
+                "hook_score": 66,
+                "hook_decile": 7,
+                "duration_s": 9.5,
+                "cuts_first3s": 1,
+                "has_audio": 1,
+            }
+        ],
         "video": {
             "duration_s": 6.0,
             "has_audio": 1,
@@ -183,9 +192,19 @@ def test_compare_rejects_bad_second_video_and_cleans_the_first(video_6s, tmp_pat
 
 
 # --- compare logic (no API) -------------------------------------------------------------------
-def test_overlapping_ranges_are_too_close_to_call():
-    c = pipeline.compare_results(fake_result(52, 30, 75), fake_result(50, 28, 74))
+def test_difference_below_the_measured_threshold_is_too_close_to_call():
+    a, b = fake_result(52, 30, 75), fake_result(50, 28, 74)
+    a["_too_close_points"] = b["_too_close_points"] = 4.0  # measured on val pairs in models/final.py
+    c = pipeline.compare_results(a, b)
     assert c["too_close"] and c["winner"] is None and "Too close to call" in c["verdict"]
+    assert c["threshold_points"] == 4.0
+
+
+def test_difference_at_or_above_the_threshold_has_a_winner():
+    a, b = fake_result(56, 30, 75), fake_result(52, 28, 74)
+    a["_too_close_points"] = b["_too_close_points"] = 4.0
+    c = pipeline.compare_results(a, b)
+    assert c["winner"] == "a" and not c["too_close"]
 
 
 def test_range_overlap_is_intersection_over_union():

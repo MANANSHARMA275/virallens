@@ -26,6 +26,7 @@ export interface Reason {
 }
 export interface SimilarVideo {
   similarity: number;
+  hook_score: number; // that video's real hook score, 0-100
   hook_decile: number;
   duration_s: number;
   cuts_first3s: number;
@@ -64,6 +65,7 @@ export interface Comparison {
   too_close: boolean;
   difference_points: number;
   range_overlap: number;
+  threshold_points: number; // differences below this are "too close to call" (measured on val pairs)
   verdict: string;
   why: string[];
 }

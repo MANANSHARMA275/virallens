@@ -21,6 +21,8 @@ PARQUET = ROOT / "data" / "parquet"
 OUT = ROOT / "data" / "features" / "tabular.parquet"
 
 # The feature columns models use (kept in one list so training and serving agree).
+# Every model (text-only and video) uses exactly these. Each one is computed the same way for an
+# uploaded video as for a training row (same functions, from the title and description only).
 FEATURES = [
     "has_title",
     "has_description",
@@ -28,13 +30,12 @@ FEATURES = [
     "description_length",
     "title_word_count",
     "hashtag_count",
-    "is_bolt_domain",
 ]
+SERVING_FEATURES = FEATURES  # kept as a name for older imports: training and serving use one list
 
-# The features a NEW uploaded video can have. is_bolt_domain describes the Snapchat download link
-# (which CDN served it), and an upload has no link, so the app could never compute it: every model
-# the app uses is trained without it (no training-serving skew).
-SERVING_FEATURES = [f for f in FEATURES if f != "is_bolt_domain"]
+# Built for analysis (EDA, bias checks) but NEVER a model feature: it describes which Snapchat server
+# hosted the download link, and an uploaded video has no link (train/serve skew; see DECISIONS.md).
+HOSTING_ONLY = ["is_bolt_domain"]
 
 
 def build(df: pd.DataFrame) -> pd.DataFrame:

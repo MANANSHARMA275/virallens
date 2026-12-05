@@ -13,6 +13,14 @@ from __future__ import annotations
 
 import os
 import shutil
+
+# pytest runs every test in ONE process, and a few tests use FAISS while others load LightGBM. On macOS
+# their two OpenMP copies clash (see virallens/__init__.py); with FAISS loaded first, the small
+# LightGBM work in these tests is fine. The app and training scripts never mix the two at all.
+try:
+    import faiss  # noqa: F401
+except ImportError:
+    pass
 import subprocess
 import tempfile
 from pathlib import Path
