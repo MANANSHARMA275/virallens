@@ -13,7 +13,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 VIDEO_EXTENSIONS = (".mp4", ".mov", ".webm", ".mkv", ".avi")
 # The one allowed video: our own code-drawn hero clip (see DECISIONS.md). Exact path, no wildcard.
-ALLOWED_VIDEOS = {"web/public/media/hook-loop.mp4"}
+ALLOWED_VIDEOS = {"web/public/media/countdown.mp4"}
 
 
 def tracked_files() -> list[str]:
