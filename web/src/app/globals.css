@@ -173,3 +173,42 @@ html.lenis body {
     filter: none;
   }
 }
+
+/* Hero poster on light devices: a slow drift instead of the 3D scene. Transform only, so the browser runs
+   it off the main thread; the reduced-motion rule above stops it. */
+.hero-poster img {
+  animation: poster-drift 14s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes poster-drift {
+  from {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.07) translate3d(0, -1.5%, 0);
+  }
+}
+
+/* Phone frame for the visitor's own video on light devices (instead of the 3D phone). */
+.lite-phone {
+  aspect-ratio: 9 / 19;
+  border: 6px solid #1d1d20;
+  border-radius: 2.2rem;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 30px 60px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  background: #0a0a0b;
+}
+.lite-scan {
+  background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--color-accent) 45%, transparent), transparent);
+  animation: lite-scan 1.6s linear infinite;
+}
+@keyframes lite-scan {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(400%);
+  }
+}

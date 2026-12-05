@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef } from "react";
 
 import LazyCanvas from "@/components/three/LazyCanvas";
-import { gsap, ScrollTrigger } from "@/lib/gsap";
+import { onGsap } from "@/lib/gsap";
 import { useIsMobile, useReducedMotion } from "@/lib/hooks";
 
 const ArcScene = dynamic(() => import("@/components/three/ArcScene"), { ssr: false });
@@ -18,40 +18,46 @@ export default function Problem() {
   const mobile = useIsMobile();
 
   useEffect(() => {
-    const ctx = gsap.context(() => {
-      ScrollTrigger.create({
-        trigger: section.current,
-        start: "top top",
-        end: "bottom bottom",
-        scrub: true,
-        onUpdate: (st) => (progress.current = st.progress),
-      });
-      if (reduced) return;
-      // Each word brightens in turn as you scroll: reading speed is tied to scroll speed.
-      gsap.fromTo(
-        ".problem-word",
-        { opacity: 0.12, y: 30 },
-        {
-          opacity: 1,
-          y: 0,
-          stagger: 0.12,
-          ease: "power2.out",
-          scrollTrigger: { trigger: section.current, start: "top 60%", end: "45% bottom", scrub: true },
-        },
-      );
-      gsap.fromTo(
-        ".problem-note",
-        { opacity: 0 },
-        { opacity: 1, scrollTrigger: { trigger: section.current, start: "40% bottom", end: "60% bottom", scrub: true } },
-      );
-    }, section);
-    return () => ctx.revert();
+    return onGsap(({ gsap, ScrollTrigger }) => {
+      const ctx = gsap.context(() => {
+        ScrollTrigger.create({
+          trigger: section.current,
+          start: "top top",
+          end: "bottom bottom",
+          scrub: true,
+          onUpdate: (st) => (progress.current = st.progress),
+        });
+        if (reduced) return;
+        // Each word brightens in turn as you scroll: reading speed is tied to scroll speed.
+        gsap.fromTo(
+          ".problem-word",
+          { opacity: 0.12, y: 30 },
+          {
+            opacity: 1,
+            y: 0,
+            stagger: 0.12,
+            ease: "power2.out",
+            scrollTrigger: { trigger: section.current, start: "top 60%", end: "45% bottom", scrub: true },
+          },
+        );
+        gsap.fromTo(
+          ".problem-note",
+          { opacity: 0 },
+          { opacity: 1, scrollTrigger: { trigger: section.current, start: "40% bottom", end: "60% bottom", scrub: true } },
+        );
+      }, section);
+      return () => ctx.revert();
+    });
   }, [reduced]);
 
   return (
     <section ref={section} id="problem" className="relative h-[230svh]" aria-labelledby="problem-title">
       <div className="sticky top-0 h-[100svh] overflow-hidden">
-        <LazyCanvas className="absolute inset-0" camera={{ position: [0, 0.2, 7.5], fov: 45 }}>
+        <LazyCanvas
+          className="absolute inset-0"
+          camera={{ position: [0, 0.2, 7.5], fov: 45 }}
+          fallback={<div className="halftone absolute inset-0 opacity-40" />}
+        >
           <ArcScene progress={progress} count={mobile ? 22 : 56} reduced={reduced} />
         </LazyCanvas>
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(10,10,11,0.92)_20%,rgba(10,10,11,0)_70%)]" />

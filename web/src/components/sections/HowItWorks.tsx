@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { ph, site } from "@/lib/site";
-import { gsap } from "@/lib/gsap";
+import { onGsap } from "@/lib/gsap";
 import { useReducedMotion } from "@/lib/hooks";
 
 const STEPS = [
@@ -31,35 +31,37 @@ export default function HowItWorks() {
   const reduced = useReducedMotion();
 
   useEffect(() => {
-    const ctx = gsap.context(() => {
-      const tl = gsap.timeline({ defaults: { ease: "power2.inOut" } });
-      tl.from(".hw-phone", { opacity: 0, scale: 0.8, transformOrigin: "50% 50%", duration: 1 })
-        .addLabel("split")
-        .from(".hw-frame", { x: -260, y: (i) => 150 - i * 6, opacity: 0, stagger: 0.06, duration: 1 }, "split")
-        .from(".hw-wave", { scaleY: 0, transformOrigin: "50% 50%", opacity: 0, duration: 1 }, "split+=0.2")
-        .from(".hw-text", { x: -200, opacity: 0, stagger: 0.1, duration: 0.9 }, "split+=0.3")
-        .addLabel("model")
-        .fromTo(".hw-flow", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1, stagger: 0.1 }, "model")
-        .from(".hw-core", { scale: 0, opacity: 0, svgOrigin: "930 320", duration: 1 }, "model+=0.3")
-        .to(".hw-signal", { opacity: 0.25, duration: 0.6 }, "model+=0.8")
-        .addLabel("score")
-        .from(".hw-score", { y: 40, opacity: 0, stagger: 0.12, duration: 1 }, "score")
-        .from(".hw-range", { scaleX: 0, transformOrigin: "0% 50%", duration: 1 }, "score+=0.2");
-      const labels = ["split", "model", "score"].map((l) => tl.labels[l] / tl.duration());
-      if (reduced) {
-        tl.progress(1);
-        return;
-      }
-      tl.eventCallback("onUpdate", () => {
-        const p = tl.progress();
-        const s = p >= labels[2] ? 3 : p >= labels[1] ? 2 : p >= labels[0] ? 1 : 0;
-        setStep((prev) => (prev === s ? prev : s));
-      });
-      gsap.timeline({
-        scrollTrigger: { trigger: section.current, start: "top top", end: "bottom bottom", scrub: 0.6 },
-      }).add(tl);
-    }, section);
-    return () => ctx.revert();
+    return onGsap(({ gsap }) => {
+      const ctx = gsap.context(() => {
+        const tl = gsap.timeline({ defaults: { ease: "power2.inOut" } });
+        tl.from(".hw-phone", { opacity: 0, scale: 0.8, transformOrigin: "50% 50%", duration: 1 })
+          .addLabel("split")
+          .from(".hw-frame", { x: -260, y: (i) => 150 - i * 6, opacity: 0, stagger: 0.06, duration: 1 }, "split")
+          .from(".hw-wave", { scaleY: 0, transformOrigin: "50% 50%", opacity: 0, duration: 1 }, "split+=0.2")
+          .from(".hw-text", { x: -200, opacity: 0, stagger: 0.1, duration: 0.9 }, "split+=0.3")
+          .addLabel("model")
+          .fromTo(".hw-flow", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1, stagger: 0.1 }, "model")
+          .from(".hw-core", { scale: 0, opacity: 0, svgOrigin: "930 320", duration: 1 }, "model+=0.3")
+          .to(".hw-signal", { opacity: 0.25, duration: 0.6 }, "model+=0.8")
+          .addLabel("score")
+          .from(".hw-score", { y: 40, opacity: 0, stagger: 0.12, duration: 1 }, "score")
+          .from(".hw-range", { scaleX: 0, transformOrigin: "0% 50%", duration: 1 }, "score+=0.2");
+        const labels = ["split", "model", "score"].map((l) => tl.labels[l] / tl.duration());
+        if (reduced) {
+          tl.progress(1);
+          return;
+        }
+        tl.eventCallback("onUpdate", () => {
+          const p = tl.progress();
+          const s = p >= labels[2] ? 3 : p >= labels[1] ? 2 : p >= labels[0] ? 1 : 0;
+          setStep((prev) => (prev === s ? prev : s));
+        });
+        gsap.timeline({
+          scrollTrigger: { trigger: section.current, start: "top top", end: "bottom bottom", scrub: 0.6 },
+        }).add(tl);
+      }, section);
+      return () => ctx.revert();
+    });
   }, [reduced]);
 
   return (

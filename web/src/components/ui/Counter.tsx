@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { Ph } from "@/components/ui/Placeholder";
-import { gsap } from "@/lib/gsap";
+import { onGsap } from "@/lib/gsap";
 import { useReducedMotion } from "@/lib/hooks";
 
 /** A number that counts up from 0 when it scrolls into view. Server-rendered with its final value. */
@@ -31,30 +31,33 @@ export default function Counter({
   useEffect(() => {
     const node = el.current;
     if (!node || reduced) return;
-    const obj = { n: 0 };
-    const tween = gsap.to(obj, {
-      n: value,
-      duration: 2,
-      ease: "expo.out",
-      paused: true,
-      onUpdate: () => (node.textContent = format(obj.n)),
-    });
     node.textContent = format(0);
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (e.isIntersecting) {
-          tween.play();
-          io.disconnect();
-        }
-      },
-      { threshold: 0.6 },
-    );
-    io.observe(node);
-    return () => {
-      io.disconnect();
-      tween.kill();
-      node.textContent = format(value);
-    };
+    // GSAP arrives in its own chunk; the counter only needs it once it scrolls into view.
+    return onGsap(({ gsap }) => {
+      const obj = { n: 0 };
+      const tween = gsap.to(obj, {
+        n: value,
+        duration: 2,
+        ease: "expo.out",
+        paused: true,
+        onUpdate: () => (node.textContent = format(obj.n)),
+      });
+      const io = new IntersectionObserver(
+        ([e]) => {
+          if (e.isIntersecting) {
+            tween.play();
+            io.disconnect();
+          }
+        },
+        { threshold: 0.6 },
+      );
+      io.observe(node);
+      return () => {
+        io.disconnect();
+        tween.kill();
+        node.textContent = format(value);
+      };
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, reduced]);
 

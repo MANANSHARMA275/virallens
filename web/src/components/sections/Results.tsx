@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import SectionIntro from "@/components/ui/SectionIntro";
 import { Ph } from "@/components/ui/Placeholder";
 import { ph, site } from "@/lib/site";
-import { gsap } from "@/lib/gsap";
+import { onGsap } from "@/lib/gsap";
 import { useReducedMotion } from "@/lib/hooks";
 
 const F = site.final;
@@ -99,7 +99,7 @@ const BOXES = [
   { id: "redis", x: 560, y: 40, w: 180, label: "Queue", sub: "Redis" },
   { id: "worker", x: 800, y: 40, w: 180, label: "Worker", sub: "Celery · models" },
   { id: "pg", x: 560, y: 190, w: 180, label: "Jobs", sub: "Postgres" },
-  { id: "llm", x: 800, y: 190, w: 180, label: "Tips", sub: "local LLM / template" },
+  { id: "llm", x: 800, y: 190, w: 180, label: "Tips", sub: "rules · optional LLM" },
   { id: "data", x: 20, y: 340, w: 200, label: "SnapUGC", sub: "106k labels · 4.5k videos" },
   { id: "wh", x: 290, y: 340, w: 200, label: "Warehouse", sub: "Spark · dbt · DuckDB" },
   { id: "feat", x: 560, y: 340, w: 180, label: "Features", sub: "CLIP · audio · MiniLM" },
@@ -142,27 +142,69 @@ function Architecture() {
   );
 }
 
+/** Phones: the same diagram as two vertical flows of HTML boxes, which reflow and stay readable. */
+const FLOWS = [
+  { title: "Online · every upload", steps: ["web", "api", "redis", "worker", "llm", "pg"], end: "The website polls the job" },
+  { title: "Offline · training", steps: ["data", "wh", "feat", "model"], end: "The worker loads this model" },
+];
+
+function ArchitectureVertical() {
+  const box = (id: string) => BOXES.find((b) => b.id === id)!;
+  return (
+    <div className="grid gap-10">
+      {FLOWS.map((f) => (
+        <div key={f.title}>
+          <p className="label mb-4">{f.title}</p>
+          <ol className="grid gap-0">
+            {f.steps.map((id, i) => (
+              <li key={id} className="arch-box">
+                {i > 0 && (
+                  <span aria-hidden="true" className="block py-1 pl-6 text-lg leading-none text-accent">
+                    ↓
+                  </span>
+                )}
+                <div className="rounded-xl border border-paper/25 bg-[#121214] px-4 py-3">
+                  <p className="font-serif text-xl">{box(id).label}</p>
+                  <p className="font-mono text-sm text-muted">{box(id).sub}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-2 pl-6 font-mono text-sm text-muted">
+            <span aria-hidden="true" className="text-accent">
+              ↳{" "}
+            </span>
+            {f.end}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function Results() {
   const ref = useRef<HTMLElement>(null);
   const reduced = useReducedMotion();
 
   useEffect(() => {
     if (reduced) return;
-    const ctx = gsap.context(() => {
-      gsap.from(".abl-bar", {
-        scaleX: 0,
-        transformOrigin: "0% 50%",
-        stagger: 0.08,
-        duration: 1.2,
-        ease: "expo.out",
-        scrollTrigger: { trigger: ".abl-wrap", start: "top 75%" },
-      });
-      gsap.from(".abl-ci", { opacity: 0, stagger: 0.08, delay: 0.6, duration: 0.6, scrollTrigger: { trigger: ".abl-wrap", start: "top 75%" } });
-      const arch = { trigger: ".arch-wrap", start: "top 75%" };
-      gsap.from(".arch-box", { opacity: 0, y: 20, stagger: 0.07, duration: 0.8, ease: "power3.out", scrollTrigger: arch });
-      gsap.fromTo(".arch-arrow", { strokeDashoffset: 1 }, { strokeDashoffset: 0, stagger: 0.08, delay: 0.5, duration: 0.7, scrollTrigger: arch });
-    }, ref);
-    return () => ctx.revert();
+    return onGsap(({ gsap }) => {
+      const ctx = gsap.context(() => {
+        gsap.from(".abl-bar", {
+          scaleX: 0,
+          transformOrigin: "0% 50%",
+          stagger: 0.08,
+          duration: 1.2,
+          ease: "expo.out",
+          scrollTrigger: { trigger: ".abl-wrap", start: "top 75%" },
+        });
+        gsap.from(".abl-ci", { opacity: 0, stagger: 0.08, delay: 0.6, duration: 0.6, scrollTrigger: { trigger: ".abl-wrap", start: "top 75%" } });
+        const arch = { trigger: ".arch-wrap", start: "top 75%" };
+        gsap.from(".arch-box", { opacity: 0, y: 20, stagger: 0.07, duration: 0.8, ease: "power3.out", scrollTrigger: arch });
+        gsap.fromTo(".arch-arrow", { strokeDashoffset: 1 }, { strokeDashoffset: 0, stagger: 0.08, delay: 0.5, duration: 0.7, scrollTrigger: arch });
+      }, ref);
+      return () => ctx.revert();
+    });
   }, [reduced]);
 
   const C = F.context;
@@ -229,12 +271,14 @@ export default function Results() {
 
       <div className="mx-auto mt-28 max-w-[1400px] px-6 md:px-10">
         <h3 className="display text-[clamp(2.2rem,3.5vw,3.4rem)]">How it fits together</h3>
-        {/* A diagram can't reflow like text, so on a phone it keeps a readable width and scrolls sideways. */}
-        <figure tabIndex={0} aria-label="Architecture diagram (scrolls sideways on small screens)" className="arch-wrap mt-10 -mx-6 overflow-x-auto px-6 md:mx-0 md:px-0">
-          <div className="min-w-[760px]">
+        {/* An SVG can't reflow like text: wide screens get the diagram, phones the same boxes stacked vertically. */}
+        <figure className="arch-wrap mt-10">
+          <div className="hidden md:block">
             <Architecture />
           </div>
-          <figcaption className="label mt-3 md:hidden">Swipe to see the whole diagram →</figcaption>
+          <div className="md:hidden">
+            <ArchitectureVertical />
+          </div>
         </figure>
       </div>
     </section>
