@@ -4,6 +4,8 @@ Run (after Phase E has written results/final.json and results/ablation.json):
     uv run python -m virallens.serving.web_data
 Before Phase E (so the site can be built and reviewed), write PLACEHOLDER numbers:
     uv run python -m virallens.serving.web_data --placeholder
+Both also copy MODEL_CARD.md for the /model-card page; to refresh only that copy:
+    uv run python -m virallens.serving.web_data --model-card
 The file then says "placeholder": true and the site labels every number as a placeholder.
 
 The website never hard-codes a metric: every number comes from this file, which is built from
@@ -20,6 +22,10 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[3]
 RESULTS = ROOT / "results"
 OUT = ROOT / "web" / "src" / "data" / "site.json"
+# The website's /model-card page shows MODEL_CARD.md. Vercel and the web Docker image build from web/ only,
+# so the card is copied in next to site.json (tests/test_web_data_copy.py fails if the copy is stale).
+MODEL_CARD = ROOT / "MODEL_CARD.md"
+MODEL_CARD_COPY = ROOT / "web" / "src" / "data" / "model-card.md"
 
 # The 200-link test (20 random links per ECR decile, 3 Dec 2026). Measured once; the per-link log
 # wasn't kept, so the numbers are copied from docs/DATA_CARD.md, section "Dead Snapchat links are biased".
@@ -37,6 +43,27 @@ ROW_LABELS = {
     "F": "+ Whisper speech: tried, dropped (not reproducible on the server)",
     "G": "PyTorch fusion incl. Whisper: tried, dropped",
 }
+
+
+def model_facts() -> dict:
+    """What the served model looks at, for the research page's figure (from its meta.json and the frame rule)."""
+    from virallens.features.embeddings import HOOK_SECONDS, frame_times  # light import: no CLIP is loaded
+
+    meta = json.loads((ROOT / "models" / "serving" / "meta.json").read_text())
+    cols = meta["columns"]
+    example = frame_times(10.0)  # where the 8 frames fall in a 10-second video
+    return {
+        "inputs": len(cols),
+        "handmade": len(meta["handcrafted"]),
+        "text_score": int("text_score" in cols),
+        "clip_components": sum(c.startswith("clip_pc") for c in cols),
+        "frames": len(example),
+        "frames_first3s": sum(t < HOOK_SECONDS for t in example),
+        "hook_seconds": HOOK_SECONDS,
+        "frame_times_10s": [round(t, 3) for t in example],
+        "leaves": meta["settings"]["num_leaves"],
+        "min_per_leaf": meta["settings"]["min_child_samples"],
+    }
 
 
 def ci(d: dict, metric: str = "srocc") -> dict:
@@ -63,6 +90,7 @@ def main() -> None:
             "per_decile": len(hand) // 10,
             **LINK_TEST,
         },
+        "model": model_facts(),
         "text_model": {
             "name": "LightGBM on title + description (all labelled videos)",
             "n_test": text["n"]["test"],
@@ -137,6 +165,18 @@ def placeholder() -> dict:
             "per_decile": 450,
             **LINK_TEST,
         },  # fmt: skip
+        "model": {
+            "inputs": 51,
+            "handmade": 18,
+            "text_score": 1,
+            "clip_components": 32,
+            "frames": 8,
+            "frames_first3s": 4,
+            "hook_seconds": 3.0,
+            "frame_times_10s": [0.375, 1.125, 1.875, 2.625, 3.875, 5.625, 7.375, 9.125],
+            "leaves": 15,
+            "min_per_leaf": 50,
+        },  # fmt: skip
         "text_model": {
             "name": "LightGBM on title + description (all labelled videos)",
             "n_test": 15929,
@@ -171,13 +211,22 @@ def placeholder() -> dict:
     }
 
 
+def copy_model_card() -> None:
+    MODEL_CARD_COPY.write_text(MODEL_CARD.read_text())
+    print(f"wrote {MODEL_CARD_COPY.relative_to(ROOT)}")
+
+
 def write(site: dict) -> None:
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(site, indent=2) + "\n")
     print(f"wrote {OUT.relative_to(ROOT)} (placeholder: {site['placeholder']})")
+    copy_model_card()
 
 
 if __name__ == "__main__":
     import sys
 
-    write(placeholder()) if "--placeholder" in sys.argv else main()
+    if "--model-card" in sys.argv:  # only refresh the card copy (no results needed)
+        copy_model_card()
+    else:
+        write(placeholder()) if "--placeholder" in sys.argv else main()

@@ -22,6 +22,27 @@
     "alive_mean_ecr": 0.422,
     "dead_mean_ecr": 0.535
   },
+  "model": {
+    "inputs": 51,
+    "handmade": 18,
+    "text_score": 1,
+    "clip_components": 32,
+    "frames": 8,
+    "frames_first3s": 4,
+    "hook_seconds": 3.0,
+    "frame_times_10s": [
+      0.375,
+      1.125,
+      1.875,
+      2.625,
+      3.875,
+      5.625,
+      7.375,
+      9.125
+    ],
+    "leaves": 15,
+    "min_per_leaf": 50
+  },
   "text_model": {
     "name": "LightGBM on title + description (all labelled videos)",
     "n_test": 15929,
