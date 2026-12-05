@@ -31,9 +31,15 @@
 - T5 Phase E (`models/final.py`, results/experiments.md, results/final_table.md): ablation A-G on the same
   683 val videos; chosen F (LightGBM, all inputs); test scored once; bundle in models/serving; website
   numbers real (`"placeholder": false`).
+- Served model changed F -> **E** after the parity test (Whisper can't be reproduced; see DECISIONS).
+- T6 parity test (10 val videos): handcrafted, text, CLIP (cosine >= 0.999) and text score match; predictions
+  mean difference 0.0047, max 0.022. README and docs/learn/STUDY_GUIDE.md written.
 
 ## In progress / next
-- T6 milestone b: parity + robustness tests, the real stack (API + Celery + Redis + Postgres + web), screenshots.
+- Not done today (ran out of time after the STOP and the Whisper investigation): the real-stack run (API +
+  Celery + Redis + Postgres + web) with 3 analyses + 1 compare, milestone-b screenshots and zip, Docker build
+  and `docker stats`, T7 hardening (rate limit, upload cleanup job, CORS from env check), deploy/README.md,
+  MODEL_CARD.md, DATA_CARD update, RESUME, INTERVIEW_PREP, DEMO_SCRIPT update, fresh-clone check, Lighthouse.
 
 ## Key numbers
 - train 106,192 / val_data 6,000 rows; no duplicate Ids; no Ids shared between files.
@@ -65,7 +71,9 @@
 - 80% quantile range (text model): test coverage 77.2% [76.6%, 77.9%], mean width 0.70.
 - Phase E, video subset (3,136 / 683 / 680), val Spearman: B text only 0.389, C hand-made 0.381, D + text score
   0.487, E + CLIP 0.590, **F + Whisper 0.598 (chosen)**, G PyTorch fusion 0.555 (best of 3 settings).
-- **Test (once): chosen F Spearman 0.595 [0.538, 0.643]**, PLCC 0.597 [0.542, 0.644], MAE 0.188 [0.178, 0.198];
+- **Served model E, test: Spearman 0.609 [0.550, 0.659]**, MAE 0.184 [0.175, 0.195]; 80% range coverage 82.2%
+  [79.4%, 84.7%]; too close to call below 12 points; far-from-train test videos 0.581 [0.522, 0.641].
+- First test look (F, before the switch): Spearman 0.595 [0.538, 0.643], PLCC 0.597 [0.542, 0.644], MAE 0.188 [0.178, 0.198];
   text only 0.428 [0.361, 0.488]; hand-made only 0.378 [0.312, 0.439]; always 0.5 MAE 0.254.
   Val -> test drop 0.003 (alarm at 0.08); below the 0.75 alarm.
 - 80% range (quantile models + conformal widening +0.033 on val): test coverage 76.2% -> **82.5% [79.8%, 85.1%]**,
@@ -96,6 +104,15 @@
   symptom. Fix: the PyTorch model runs in its own child process (`models/fusion.py`), fed through Parquet files;
   a test checks that module never loads LightGBM.
   *Learning:* a process at 0% CPU that never finishes is waiting, not working; a stack sample shows on what.
+- The FAISS crash came back in pytest (the STOP, 5 Dec): conftest imported FAISS first, which protected small
+  LightGBM work but not loading the real model. Fix: FAISS tests run in a child process; a test checks the app
+  and training never load FAISS. *Learning:* a workaround that "seems fine" isn't a fix; follow the rule fully.
+- Parity test fed cleaned text: hashtags are counted before stripping, so cleaned text lost one. The test now
+  reads the raw CSV text (read-only), like a user's input. *Learning:* parity tests must start from raw input.
+- Whisper not reproducible: on ~38% of videos Whisper fell back to random sampling (temperature 1.0), so stored
+  transcripts differ from a re-run; and mlx-whisper is macOS-only. Speech dropped from the served model (+0.008
+  only). *Learning:* check that every model input can be recomputed identically before trusting its gain.
+- Schedule: the STOP pause and the Whisper investigation used most of the afternoon; T6-T10 were cut (above).
 - Spark couldn't resolve this Mac's hostname -> bind the driver to localhost.
 - MLflow 3 refuses a plain folder store -> local SQLite file in mlruns/.
 - LightGBM needed libomp -> `brew install libomp`.

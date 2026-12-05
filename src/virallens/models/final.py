@@ -253,6 +253,18 @@ def main() -> None:
         choice, why = best_overall, "best validation Spearman"
     if choice == "G":
         raise SystemExit("PyTorch won by >= 0.01: grouped KernelSHAP path needed (stop and decide, per the plan)")
+    if choice == "F":
+        # Whisper can't be served faithfully (parity test, 5 Dec): on ~38% of videos Whisper falls back to
+        # RANDOM sampling, so the stored training transcripts can't be reproduced for an upload; and
+        # mlx-whisper exists only on macOS, so a Linux server would see "no speech" for every upload.
+        # Same rule as for PyTorch: a gain under CHOICE_MARGIN doesn't pay for that.
+        gain = ablation["F"]["val"]["srocc"] - ablation["E"]["val"]["srocc"]
+        if gain < CHOICE_MARGIN:
+            choice = "E"
+            why = (
+                f"F (+ Whisper) beat E by only {gain:+.4f} (< {CHOICE_MARGIN}), and speech can't be computed "
+                "the same way in the app (random Whisper fallback; no Whisper on Linux)"
+            )
     print(f"choice: {choice} ({why})", flush=True)
     point, ccols = models[choice], cols[choice]
 

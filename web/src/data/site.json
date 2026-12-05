@@ -37,34 +37,34 @@
     }
   },
   "final": {
-    "choice": "F",
-    "name": "LightGBM on video + audio, text score, visual content (CLIP) and speech (Whisper)",
+    "choice": "E",
+    "name": "LightGBM on video + audio, text score and visual content (CLIP)",
     "n": {
       "train": 3136,
       "val": 683,
       "test": 680
     },
     "srocc": {
-      "value": 0.595,
-      "lo": 0.538,
-      "hi": 0.643
+      "value": 0.609,
+      "lo": 0.55,
+      "hi": 0.659
     },
     "plcc": {
-      "value": 0.597,
-      "lo": 0.542,
-      "hi": 0.644
+      "value": 0.613,
+      "lo": 0.554,
+      "hi": 0.661
     },
     "mae": {
-      "value": 0.188,
-      "lo": 0.178,
-      "hi": 0.198
+      "value": 0.184,
+      "lo": 0.175,
+      "hi": 0.195
     },
     "range_coverage": {
-      "value": 0.825,
-      "lo": 0.798,
-      "hi": 0.851,
-      "raw": 0.762,
-      "width": 0.68
+      "value": 0.822,
+      "lo": 0.794,
+      "hi": 0.847,
+      "raw": 0.751,
+      "width": 0.7
     },
     "context": {
       "text_only": {
@@ -79,10 +79,10 @@
       },
       "always_half_mae": 0.254
     },
-    "too_close_points": 11,
+    "too_close_points": 12,
     "same_creator": {
       "n_far": 596,
-      "srocc_far": 0.569
+      "srocc_far": 0.581
     }
   },
   "ablation": [
