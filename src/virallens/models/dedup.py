@@ -1,35 +1,43 @@
 """Find near-duplicate videos (reposts) that sit in different splits: a hidden leak.
 
-Run (after the CLIP embeddings exist):
-    uv run python -m virallens.models.dedup            # report only
-    uv run python -m virallens.models.dedup --fix      # also move mixed groups into one split
+Run (after the CLIP embeddings and data/splits.parquet exist):
+    uv run python -m virallens.models.dedup
 
 If the same video (or a re-upload with a new caption) is in train AND test, a model can "recognise"
-it instead of predicting, and the test score looks better than it really is.
+it instead of predicting, and the test score looks better than it really is. The same goes for val
+and test: we choose the model on val, so a copy of a val video in test leaks a little of that choice.
 
 Method:
 1. Cosine similarity between every pair of CLIP video vectors (FAISS range search, exact).
-2. Pairs above 0.97 are "near-duplicates". Linked pairs form groups (connected components):
-   if A~B and B~C, then A, B and C are one group.
-3. A group is "mixed" if its members sit in different splits.
-4. --fix: give every member of a mixed group the split of the member with the smallest Id hash
-   (a deterministic rule), and save data/splits.parquet. Writes results/near_duplicates.md either way.
+2. Pairs above 0.97 are "near-duplicates". (Checked by eye on 5 Dec 2026: the pair above 0.97 that
+   crosses splits is a near-copy; pairs between 0.95 and 0.97 are different videos by the same
+   creator, not reposts.)
+3. Count pairs per split pair (train-train, train-val, train-test, val-test, ...).
+4. STOP rule: if the cross-split pairs touching val (or test) are more than 1% of the val (or test)
+   videos, stop and report: dropping that many would change the evaluation sets too much to do
+   without a human decision. Nothing is written except the report.
+5. Otherwise drop, from evaluation only, the val/test member of each cross-split pair (for a val-test
+   pair, the test member: test must not contain a copy of the set we choose models on). The list goes
+   to data/near_dup_drops.csv, which load_splits() applies for every model.
+Writes results/near_duplicates.md (counts and Ids only).
 """
 
 from __future__ import annotations
 
-import argparse
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from virallens.models.splits import SPLITS, id_hash, load_splits
+from virallens.models.splits import NEAR_DUP_DROPS, load_splits
 from virallens.serving.similar import load_vectors
 
 ROOT = Path(__file__).resolve().parents[3]
 REPORT = ROOT / "results" / "near_duplicates.md"
 THRESHOLD = 0.97
+STOP_SHARE = 0.01  # cross-split pairs above 1% of val or test -> stop for a human decision
+ORDER = ["train", "val", "test"]
 
 
 def near_duplicate_pairs(ids: list[str], vecs: np.ndarray, threshold: float = THRESHOLD) -> pd.DataFrame:
@@ -65,56 +73,95 @@ def groups(pairs: pd.DataFrame) -> dict[str, int]:
     return {x: numbering[r] for x, r in roots.items()}
 
 
-def main(fix: bool = False) -> None:
-    ids, vecs = load_vectors("clip_all_")
-    splits = load_splits().set_index("Id")["split"]
-    pairs = near_duplicate_pairs(ids, vecs)
-    pairs["split_a"] = pairs["a"].map(splits)
-    pairs["split_b"] = pairs["b"].map(splits)
-    cross = pairs[pairs["split_a"] != pairs["split_b"]]
-    leak = cross[(cross["split_a"] == "train") | (cross["split_b"] == "train")]
+def label_pairs(pairs: pd.DataFrame, splits: pd.Series) -> pd.DataFrame:
+    """Add each member's split and the pair kind, e.g. "train-val" (always in train, val, test order)."""
+    out = pairs.assign(split_a=pairs["a"].map(splits), split_b=pairs["b"].map(splits))
+    out["kind"] = [
+        "-".join(sorted((x, y), key=ORDER.index)) for x, y in zip(out["split_a"], out["split_b"], strict=True)
+    ]
+    return out
 
+
+def stop_check(pairs: pd.DataFrame, n_videos: dict[str, int], share: float = STOP_SHARE) -> dict[str, dict]:
+    """For val and test: cross-split pairs touching that split, the limit, and whether it is exceeded."""
+    cross = pairs[pairs["split_a"] != pairs["split_b"]]
+    out = {}
+    for sp in ("val", "test"):
+        n = int(((cross["split_a"] == sp) | (cross["split_b"] == sp)).sum())
+        limit = share * n_videos[sp]
+        out[sp] = {"pairs": n, "limit": limit, "stop": n > limit}
+    return out
+
+
+def eval_drops(pairs: pd.DataFrame) -> pd.DataFrame:
+    """The video to leave out of evaluation for each cross-split pair.
+
+    train-val / train-test: the val or test member (train keeps its video: dropping training data
+    would not remove the leak's effect on the score, dropping the evaluation copy does).
+    val-test: the test member, so test holds nothing that is a copy of the set models are chosen on.
+    """
+    rows = []
+    for r in pairs[pairs["split_a"] != pairs["split_b"]].itertuples():
+        # The later split in train -> val -> test order is the one to drop from.
+        a_later = ORDER.index(r.split_a) > ORDER.index(r.split_b)
+        rows.append(
+            {
+                "Id": r.a if a_later else r.b,
+                "split": r.split_a if a_later else r.split_b,
+                "kind": r.kind,
+                "cosine": round(r.cosine, 4),
+            }
+        )
+    return pd.DataFrame(rows, columns=["Id", "split", "kind", "cosine"]).drop_duplicates("Id")
+
+
+def main() -> int:
+    ids, vecs = load_vectors("clip_all_")
+    splits = load_splits(drop_near_duplicates=False).set_index("Id")["split"]
+    n_videos = pd.Series(ids).map(splits).value_counts().to_dict()
+    pairs = label_pairs(near_duplicate_pairs(ids, vecs), splits)
     g = groups(pairs) if len(pairs) else {}
-    gdf = pd.DataFrame({"Id": list(g), "group": list(g.values())})
-    gdf["split"] = gdf["Id"].map(splits)
-    mixed = gdf.groupby("group")["split"].nunique()
-    mixed_groups = mixed[mixed > 1].index
-    moved = 0
-    if fix and len(mixed_groups):
-        new = load_splits()
-        for grp in mixed_groups:
-            members = gdf[gdf["group"] == grp]["Id"].tolist()
-            keeper = min(members, key=id_hash)  # deterministic: smallest hash decides the split
-            target = splits[keeper]
-            change = new["Id"].isin(members) & (new["split"] != target)
-            moved += int(change.sum())
-            new.loc[new["Id"].isin(members), "split"] = target
-        new.to_parquet(SPLITS, index=False)
+    kinds = pairs["kind"].value_counts()
+    check = stop_check(pairs, n_videos)
+    stop = any(c["stop"] for c in check.values())
+    drops = eval_drops(pairs)
 
     lines = [
-        "# Near-duplicate check (CLIP cosine > 0.97)\n",
-        f"- Videos compared: {len(ids):,}",
-        f"- Near-duplicate pairs: {len(pairs):,} (in {len(set(g.values())) if g else 0} groups, "
-        f"{len(gdf):,} videos involved)",
-        f"- Pairs across different splits: {len(cross):,}",
-        f"- Pairs with one video in train and the other in val or test (the leak we care about): {len(leak):,}",
-        f"- Groups spanning more than one split: {len(mixed_groups)}",
-        f"- Videos moved to their group's split: {moved}" if fix else "- Report only (no splits changed).",
+        f"# Near-duplicate check (CLIP cosine > {THRESHOLD})\n",
+        f"- Videos compared: {len(ids):,} (train {n_videos['train']:,}, val {n_videos['val']:,}, "
+        f"test {n_videos['test']:,})",
+        f"- Near-duplicate pairs: {len(pairs):,} (in {len(set(g.values())) if g else 0} groups)",
         "",
-        "Cosine similarity of the most similar cross-split pairs (Ids only):",
-        "",
-        "| a | b | cosine | split a | split b |",
-        "| --- | --- | --- | --- | --- |",
+        "| Pair kind | Pairs |",
+        "| --- | --- |",
         *[
-            f"| {r.a} | {r.b} | {r.cosine:.4f} | {r.split_a} | {r.split_b} |"
-            for r in cross.sort_values("cosine", ascending=False).head(15).itertuples()
+            f"| {k} | {int(kinds.get(k, 0))} |"
+            for k in ("train-train", "train-val", "train-test", "val-val", "val-test", "test-test")
         ],
+        "",
+        "STOP rule (cross-split pairs touching a split must be at most 1% of its videos):",
+        "",
+        *[
+            f"- {sp}: {c['pairs']} pair(s), limit {c['limit']:.1f} -> {'STOP' if c['stop'] else 'ok'}"
+            for sp, c in check.items()
+        ],
+        "",
     ]
+    if stop:
+        lines.append("**STOPPED: too many cross-split pairs. Nothing was dropped; needs a human decision.**")
+    else:
+        lines += [
+            f"Left out of evaluation everywhere (via load_splits): {len(drops)} video(s).",
+            "",
+            "| Id | split | pair kind | cosine |",
+            "| --- | --- | --- | --- |",
+            *[f"| {r.Id} | {r.split} | {r.kind} | {r.cosine:.4f} |" for r in drops.itertuples()],
+        ]
+        drops.to_csv(NEAR_DUP_DROPS, index=False)
     REPORT.write_text("\n".join(lines) + "\n")
-    print("\n".join(lines[:8]))
+    print("\n".join(lines))
+    return 2 if stop else 0
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--fix", action="store_true")
-    main(ap.parse_args().fix)
+    sys.exit(main())

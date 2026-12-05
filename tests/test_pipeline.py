@@ -212,6 +212,48 @@ def test_groups_link_chains_into_one_group():
     assert g["X"] == g["Y"] != g["A"]
 
 
+def _labelled(rows):
+    from virallens.models.dedup import label_pairs
+
+    pairs = pd.DataFrame(rows, columns=["a", "b", "cosine"])
+    splits = pd.Series({"T1": "train", "T2": "train", "V1": "val", "V2": "val", "S1": "test", "S2": "test"})
+    return label_pairs(pairs, splits)
+
+
+def test_eval_drops_takes_the_val_or_test_member():
+    from virallens.models.dedup import eval_drops
+
+    pairs = _labelled([("V1", "T1", 0.98), ("T2", "S1", 0.99), ("S2", "V2", 0.98), ("T1", "T2", 0.99)])
+    drops = eval_drops(pairs).set_index("Id")
+    # train-val -> the val member; train-test -> the test member; val-test -> the test member;
+    # train-train -> nothing (no leak into evaluation).
+    assert drops["split"].to_dict() == {"V1": "val", "S1": "test", "S2": "test"}
+    assert drops.loc["S2", "kind"] == "val-test"
+
+
+def test_stop_rule_triggers_above_one_percent():
+    from virallens.models.dedup import stop_check
+
+    pairs = _labelled([("V1", "T1", 0.98), ("S1", "T2", 0.98)])
+    ok = stop_check(pairs, {"train": 1000, "val": 200, "test": 200})  # 1 pair vs limit 2.0
+    assert not ok["val"]["stop"] and not ok["test"]["stop"]
+    stop = stop_check(pairs, {"train": 1000, "val": 50, "test": 200})  # 1 pair vs limit 0.5
+    assert stop["val"]["stop"] and not stop["test"]["stop"]
+
+
+def test_load_splits_leaves_out_the_drops_and_needs_the_file(tmp_path, monkeypatch):
+    from virallens.models import splits as sp
+
+    pd.DataFrame({"Id": ["a", "b", "c"], "split": ["train", "val", "test"]}).to_parquet(tmp_path / "s.parquet")
+    monkeypatch.setattr(sp, "SPLITS", tmp_path / "s.parquet")
+    monkeypatch.setattr(sp, "NEAR_DUP_DROPS", tmp_path / "drops.csv")
+    with pytest.raises(FileNotFoundError):  # never silently unfiltered
+        sp.load_splits()
+    pd.DataFrame({"Id": ["c"], "split": ["test"]}).to_csv(tmp_path / "drops.csv", index=False)
+    assert sp.load_splits()["Id"].tolist() == ["a", "b"]
+    assert len(sp.load_splits(drop_near_duplicates=False)) == 3
+
+
 def test_similar_excludes_the_query_and_sorts_by_similarity(monkeypatch):
     from virallens.serving import similar as sim
 
