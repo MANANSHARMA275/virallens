@@ -42,6 +42,7 @@ import pandas as pd
 from virallens.features.pca import apply_pcas, fit_pcas
 from virallens.models.ablation import HANDCRAFTED, PARAMS, load_subset
 from virallens.models.evaluate import conformal_offset, evaluate, evaluate_with_ci, fmt
+from virallens.serving.benchmarks import write as write_benchmarks
 
 ROOT = Path(__file__).resolve().parents[3]
 RESULTS = ROOT / "results"
@@ -352,6 +353,7 @@ def main() -> None:
         "similar_videos": n_similar,
     }
     (BUNDLE / "meta.json").write_text(json.dumps(meta, indent=2))
+    write_benchmarks(MATRIX, BUNDLE)  # typical values of strong TRAIN hooks, for specific tips
     print(f"bundle -> {BUNDLE.relative_to(ROOT)} ({time.time() - t0:.0f}s)")
     if alarms:
         print("SUSPICIOUS:", alarms)

@@ -60,8 +60,8 @@ def test_good_llm_answer_is_used(monkeypatch, result):
         json.dumps(
             {
                 "tips": [
-                    "Your first cut comes at 4.2 s; cut sooner to keep people watching.",
-                    "60% of your first 3 seconds is silent, so start with sound right away.",
+                    "Your first cut comes at 4.2 s, costing about 3.4 points; cut sooner to keep people watching.",
+                    "60% of your first 3 seconds is silent, costing about 2.1 points: start with sound right away.",
                     "Your opening image helps, adding about 1.8 points: keep it.",
                 ]
             }
@@ -127,3 +127,107 @@ def test_tip_with_a_field_name_falls_back_to_template(monkeypatch, result):
     )
     out = explain.make_tips(result, provider="ollama")
     assert out["source"] == "template" and "field names" in out["llm_rejected"]
+
+
+# ---------------------------------------------------------------------------
+# Specific tips: the video's number next to the typical value of strong hooks
+# ---------------------------------------------------------------------------
+BENCH = {
+    "seconds_to_first_cut": {
+        "kind": "median",
+        "strong": 5.0,
+        "weak": 6.5,
+        "higher_is_better": False,
+        "meaningful": True,
+    },
+    "brightness_first3s": {
+        "kind": "median",
+        "strong": 0.46,
+        "weak": 0.45,
+        "higher_is_better": True,
+        "meaningful": False,
+    },
+}
+
+
+def test_tip_compares_with_strong_hooks_when_the_video_is_on_the_weak_side():
+    from virallens.serving.pipeline import describe
+
+    r = describe("seconds_to_first_cut", 9.0, -0.034, BENCH)
+    tip = explain._tip_for(r)
+    assert tip == (
+        "Your first cut comes at 9.0 s, while strong hooks tend to cut by about 5.0 s: "
+        "try cutting to a new shot sooner."
+    )
+
+
+def test_no_comparison_when_the_video_already_looks_like_strong_hooks():
+    """SHAP can say 'lowers' for a value that's already typical of strong hooks: then the comparison
+    would contradict the advice, so the general wording is used."""
+    from virallens.serving.pipeline import describe
+
+    r = describe("seconds_to_first_cut", 2.0, -0.01, BENCH)
+    assert r["benchmark"]["on_weak_side"] is False
+    assert "strong hooks" not in explain._tip_for(r)
+
+
+def test_no_benchmark_where_strong_and_weak_hooks_barely_differ():
+    from virallens.serving.pipeline import describe
+
+    assert "benchmark" not in describe("brightness_first3s", 0.2, -0.02, BENCH)
+
+
+def test_specific_tips_pass_the_number_check(result):
+    from virallens.serving.pipeline import describe
+
+    result["reasons"][0] = describe("seconds_to_first_cut", 9.0, -0.034, BENCH)
+    inp = explain.build_input(result)
+    tips = explain.template_tips(inp)
+    assert "strong hooks tend to" in tips[0]
+    assert explain.unknown_numbers(tips, inp) == []
+    assert all(" will " not in t for t in tips)  # correlation wording, never promises
+
+
+def test_benchmarks_use_train_only_and_flag_weak_gaps():
+    import numpy as np
+    import pandas as pd
+
+    from virallens.serving.benchmarks import compute
+
+    rng = np.random.default_rng(0)
+    n = 400
+    ecr = rng.uniform(size=n)
+    df = pd.DataFrame(
+        {
+            "split": ["train"] * 300 + ["test"] * 100,
+            "ECR": ecr,
+            "seconds_to_first_cut": 10 - 8 * ecr,  # strong hooks cut sooner: a real gap
+            "brightness_first3s": rng.uniform(size=n),  # no relation: no benchmark
+            "cuts_first3s": (ecr > 0.5).astype(int),
+        }
+    )
+    df.loc[df.split == "test", "seconds_to_first_cut"] = 1000.0  # test rows must not matter
+    b = compute(df)
+    assert b["seconds_to_first_cut"]["meaningful"] and not b["seconds_to_first_cut"]["higher_is_better"]
+    assert b["seconds_to_first_cut"]["strong"] < 10
+    assert not b["brightness_first3s"]["meaningful"]
+    assert b["cuts_first3s"]["kind"] == "share_at_least_1" and b["cuts_first3s"]["strong"] == 1.0
+
+
+def test_rephrasing_that_drops_numbers_falls_back(monkeypatch, result):
+    """Seen with llama3.2:3b on 6 Dec: it kept the advice but dropped the video's numbers."""
+    llm_says(
+        monkeypatch,
+        json.dumps(
+            {
+                "tips": [
+                    "Try cutting to a new shot sooner to improve your first cut timing.",
+                    "Start with sound straight away instead of a quiet opening.",
+                    "Keep what the video looks like overall.",
+                ]
+            }
+        ),
+    )
+    out = explain.make_tips(result, provider="ollama")
+    assert out["source"] == "template"
+    assert "dropped" in out["llm_rejected"]

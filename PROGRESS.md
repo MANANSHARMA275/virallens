@@ -110,6 +110,16 @@
   show the visitor's own video in a CSS phone frame; desktop keeps the full 3D (poster fades out once the
   scene starts). `?3d=1` / `?3d=0` force either mode. Phone architecture diagram: vertical HTML flows instead of
   a sideways-scrolling SVG. Checked at 1440 and 390 px: no console errors, 3D on desktop, poster on the phone.
+- P5 (6 Dec) specific tips. `serving/benchmarks.py` -> models/serving/hook_benchmarks.json (TRAIN split; top 30% vs
+  bottom 30% by ECR). Used only where the groups really differ: editing pace (8.1 vs 1.0 cuts/min), first cut
+  (5.0 vs 6.5 s), opening loudness (-17 vs -20 dB), silence in the first 3 s (2% vs 6%), title/description score
+  (55 vs 42/100), a cut in the first 3 s (32% vs 22% of videos). Not used: brightness, motion, tempo, length.
+  Data surprise: 45% of videos never cut, so strong hooks' typical first cut is 5.0 s, not ~1.5 s. Tips: one
+  per top reason, lowering reasons first; `template` is now the default. Demo tips (rule-based):
+  strong (79): title/description 42/100 vs 55/100 for strong hooks; keep the visual content (+27.9); good sign:
+  first cut at 2.7 s (strong hooks by ~5.0 s). weak (9): visual content -29.6 -> open on your most striking
+  image; title/description 42 vs 55; first cut at 19.7 s vs ~5.0 s -> cut sooner. Ollama rephrasing dropped
+  every number (and flipped one meaning) -> new check: dropped numbers = rejected (problem 30).
 
 ## In progress / next
 - Not done today (ran out of time after the STOP and the Whisper investigation): the real-stack run (API +
@@ -247,3 +257,9 @@ Numbered in the order they happened. *Learning* = the lesson to remember.
     and the build now imports every compiled package (cv2, LightGBM, torch, ...) so a missing library fails the
     BUILD, not the first upload. Found with `ldd` on every .so file in the image. *Learning:* list what you
     really depend on; "it works" can rest on something another package happened to install.
+30. The LLM "rephrased" by deleting the specifics (6 Dec): asked only to rephrase the rule-based tips,
+    llama3.2:3b turned "Your first cut comes at 19.7 s, while strong hooks tend to cut by about 5.0 s: try
+    cutting sooner" into "Try cutting to a new shot sooner", and once wrote "... to lower your predicted
+    hook". The old check only caught ADDED numbers. -> rephrasings must keep every number of the rule-based
+    tips, else the rules are used; rules stay the server default. *Learning:* test a guard against what the
+    model actually does, not only what you feared it would do; some failures (meaning flips) have no cheap check.
