@@ -1,144 +1,164 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------
-   Design tokens: one dark palette, one electric accent.
+   Design tokens (docs/DESIGN.md). Two surfaces share one set of names:
+   a page sets .surface-tool (graphite) or .surface-paper, and every
+   bg-bg / text-fg / border-line class follows it.
    ------------------------------------------------------------------ */
-@theme {
-  --color-ink: #0a0a0b;        /* page background: near-black */
-  --color-ink-2: #121214;      /* raised surfaces */
-  --color-paper: #ece9e2;      /* main text: warm off-white (contrast 16:1 on ink) */
-  --color-muted: #9a9a93;      /* secondary text (contrast 7:1 on ink) */
-  --color-line: rgb(236 233 226 / 0.12); /* thin grid lines */
-  --color-accent: #d4ff3a;     /* the one electric accent: acid lime */
-  --color-warn: #ff5c39;       /* "lowers the hook" */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-red: #ff4a2e; /* fills only (playhead, button, markers) */
+  --color-red-ink: var(--red-ink); /* red used as TEXT: darker on paper for contrast */
+  --color-helps: var(--helps);
+  --color-hurts: var(--hurts);
 
-  --font-display: var(--nf-display), "Impact", sans-serif;
+  --font-sans: var(--nf-sans), system-ui, sans-serif;
   --font-serif: var(--nf-serif), Georgia, serif;
   --font-mono: var(--nf-mono), ui-monospace, monospace;
 
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  /* The type scale: 14 / 16 / 20 / 28 / 44 / 64 px, nothing else. */
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.45;
+  --text-xl: 1.75rem;
+  --text-xl--line-height: 1.25;
+  --text-2xl: 2.75rem;
+  --text-2xl--line-height: 1.1;
+  --text-3xl: 4rem;
+  --text-3xl--line-height: 1.05;
+
+  --radius-sm: 4px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.surface-tool {
+  --bg: #161719;
+  --panel: #1e2023;
+  --line: #2c2f34;
+  --fg: #ececec;
+  --muted: #a3a6ad; /* 7.4:1 on bg, 6.7:1 on panel */
+  --red-ink: #ff4a2e; /* 5.4:1 on bg */
+  --helps: #2fa58f; /* 5.9:1 */
+  --hurts: #e39a2b; /* 7.6:1 */
+  color-scheme: dark;
+}
+.surface-paper {
+  --bg: #f4f1ea;
+  --panel: #ebe7de;
+  --line: #d8d3c7;
+  --fg: #1a1a1a;
+  --muted: #5b5b5b; /* 6.0:1 on paper */
+  --red-ink: #c5321a; /* 4.8:1: the fill red is only 3.0:1 on paper */
+  --helps: #1d7262; /* 5.1:1 */
+  --hurts: #94600f; /* 4.7:1 */
+  color-scheme: light;
 }
 
 html {
-  background: var(--color-ink);
-  color: var(--color-paper);
-  scrollbar-color: #2a2a2e var(--color-ink);
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: 1.55;
+  /* graphite by default, so the area behind an overscroll matches the tool pages */
+  background: #161719;
 }
 
-body {
-  font-family: var(--font-serif);
-  font-size: 1.125rem;
-  line-height: 1.55;
-  overflow-x: hidden;
+/* Keyboard focus: always clearly visible, in the one accent colour */
+:focus-visible {
+  outline: 2px solid var(--color-red);
+  outline-offset: 2px;
 }
 
 ::selection {
-  background: var(--color-accent);
-  color: var(--color-ink);
-}
-
-/* Lenis smooth scrolling (its recommended base styles) */
-html.lenis,
-html.lenis body {
-  height: auto;
-}
-.lenis.lenis-smooth {
-  scroll-behavior: auto !important;
-}
-.lenis.lenis-stopped {
-  overflow: hidden;
-}
-
-/* Keyboard focus: always clearly visible */
-:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 3px;
+  background: rgb(255 74 46 / 0.35);
 }
 
 @layer components {
-  /* Giant kinetic display type */
-  .display {
-    font-family: var(--font-display);
-    text-transform: uppercase;
-    /* 0.95, not tighter: below ~0.9 the lines of a multi-line heading touch (seen on phones). */
-    line-height: 0.95;
-    letter-spacing: -0.01em;
-  }
-  /* Small monospace labels: section numbers, units, captions */
-  .label {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--color-muted);
-  }
+  /* Numbers and timecodes: the only place the mono font is used. */
   .num {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
-  /* Editorial grid: thin vertical lines behind a section */
-  .grid-lines {
-    background-image: linear-gradient(to right, var(--color-line) 1px, transparent 1px);
-    background-size: calc(100% / 6) 100%;
+  /* Large headings: bold, slightly tight tracking, sentence case. */
+  .heading {
+    font-weight: 700;
+    letter-spacing: -0.015em;
   }
-  /* CSS halftone dots: the static fallback for the WebGL halftone */
-  .halftone {
-    background-image: radial-gradient(circle at center, rgb(236 233 226 / 0.14) 0.9px, transparent 1.3px);
-    background-size: 7px 7px;
-  }
-  .btn {
+  .btn-primary {
     display: inline-flex;
     align-items: center;
-    gap: 0.6rem;
-    font-family: var(--font-mono);
-    font-size: 0.8rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    padding: 0.95rem 1.4rem;
-    border-radius: 999px;
-    transition: transform 0.3s var(--ease-out-expo), background-color 0.3s, color 0.3s;
+    gap: 0.5rem;
+    height: 2.5rem;
+    padding: 0 1rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-red);
+    color: #161719; /* 5.4:1 on the red */
+    font-weight: 500;
+    transition: background-color 0.2s var(--ease-out);
   }
-  .btn-accent {
-    background: var(--color-accent);
-    color: var(--color-ink);
+  .btn-primary:hover:not(:disabled) {
+    background: #ff6a52;
   }
-  .btn-accent:hover:not(:disabled) {
-    transform: translateY(-2px);
-  }
-  /* "Off" by colour, not by fading the whole button: grey text on a dark fill stays readable (about 6:1). */
-  .btn-accent:disabled {
-    background: #1d1d21;
+  /* Off by colour, not by fading the button: still readable. */
+  .btn-primary:disabled {
+    background: var(--color-panel);
     color: var(--color-muted);
     cursor: not-allowed;
   }
-  .btn-ghost {
-    border: 1px solid var(--color-line);
-    color: var(--color-paper);
+  /* The secondary action is plain text. */
+  .link {
+    color: var(--color-fg);
+    text-decoration: underline;
+    text-decoration-color: var(--color-line);
+    text-underline-offset: 3px;
+    transition: text-decoration-color 0.2s var(--ease-out);
   }
-  .btn-ghost:hover {
-    border-color: var(--color-paper);
+  .link:hover {
+    text-decoration-color: currentColor;
   }
   .field {
     width: 100%;
-    background: transparent;
-    border: 0;
-    border-bottom: 1px solid var(--color-line);
-    padding: 0.7rem 0;
-    font-family: var(--font-serif);
-    font-size: 1.15rem;
-    color: var(--color-paper);
-    transition: border-color 0.3s;
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+    padding: 0.5rem 0.75rem;
+    color: var(--color-fg);
+    transition: border-color 0.2s var(--ease-out);
   }
   .field::placeholder {
-    color: #8f8f88; /* 6:1 on ink: placeholder text still has to be readable (WCAG AA 4.5:1) */
+    color: var(--color-muted);
   }
   .field:focus {
     outline: none;
-    border-bottom-color: var(--color-accent);
+    border-color: var(--color-red);
+  }
+  .sr-only-focusable:not(:focus) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }
 
-/* Calm version: no smooth-scroll inertia, no long transitions. */
+/* Page changes cross-fade (React <ViewTransition>, where the browser supports it). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-timing-function: var(--ease-out);
+}
+
+/* Calm version: everything in its final state, no movement. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -148,76 +168,9 @@ html.lenis body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-.sr-only-focusable:not(:focus) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-}
-
-/* Hero headline: letters rise in one after another (CSS so it starts at first paint). */
-.hero-char {
-  animation: char-in 1.15s var(--ease-out-expo) both;
-  animation-delay: calc(var(--i) * 38ms + 120ms);
-  transform-origin: 50% 100%;
-}
-@keyframes char-in {
-  from {
-    opacity: 0;
-    transform: translateY(85%) rotateX(-75deg);
-    filter: blur(14px);
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
-  to {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
-}
-
-/* Hero poster on light devices: a slow drift instead of the 3D scene. Transform only, so the browser runs
-   it off the main thread; the reduced-motion rule above stops it. */
-.hero-poster img {
-  animation: poster-drift 14s ease-in-out infinite alternate;
-  will-change: transform;
-}
-@keyframes poster-drift {
-  from {
-    transform: scale(1.02) translate3d(0, 0, 0);
-  }
-  to {
-    transform: scale(1.07) translate3d(0, -1.5%, 0);
-  }
-}
-
-/* Phone frame for the visitor's own video on light devices (instead of the 3D phone). */
-.lite-phone {
-  aspect-ratio: 9 / 19;
-  border: 6px solid #1d1d20;
-  border-radius: 2.2rem;
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 30px 60px rgba(0, 0, 0, 0.5);
-  overflow: hidden;
-  background: #0a0a0b;
-}
-.lite-scan {
-  background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--color-accent) 45%, transparent), transparent);
-  animation: lite-scan 1.6s linear infinite;
-}
-@keyframes lite-scan {
-  from {
-    transform: translateY(-100%);
-  }
-  to {
-    transform: translateY(400%);
-  }
-}
-
-/* Jumping to a section from the nav: stop its heading below the nav band, not under it. */
-section[id],
-footer[id] {
-  scroll-margin-top: 5rem;
 }
