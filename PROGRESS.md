@@ -37,6 +37,11 @@
 - R2: serving matches model E: no Whisper in the upload pipeline (worker loads bundle + CLIP + MiniLM only);
   the app refuses a bundle that needs speech; reasons and tips can't mention speech (test); website Results
   explains why Whisper was tried and dropped.
+- R3 robustness (20 val videos re-exported like a phone: 1080 px, H.264 High 8 Mbit/s, 48 kHz AAC): all 20
+  exports made; Spearman vs original 0.991, mean |diff| 0.015, max 0.036 -> PASS (needs >= 0.9 and <= 0.05).
+  Features that moved most: cuts in the first 3 s (0.15 SD), cuts per minute (0.09 SD), tempo (0.04 SD).
+  The earlier "hang" was ffmpeg 9.1's built-in AAC encoder looping forever at 48 kHz/192k on some files;
+  exports now use the Mac's AudioToolbox/VideoToolbox encoders, capped with -t, 60 s timeout each.
 - T6 parity test (10 val videos): handcrafted, text, CLIP (cosine >= 0.999) and text score match; predictions
   mean difference 0.0047, max 0.022. README and docs/learn/STUDY_GUIDE.md written.
 
