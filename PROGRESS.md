@@ -108,39 +108,75 @@
   loudness in first 3 s +0.15, cuts +0.15.
 
 ## Problems found (and what we did)
-- About 2/3 of Snapchat links dead, biased against high ECR -> use the HF mirror.
-- `.gitignore` pattern `data/` hid `src/virallens/data/` -> anchored to `/data/`.
-- Split with `train_test_split(random_state=42)` put 4,466 of 4,500 subset videos in train (same random sequence as the
-  subset sampling) -> split by hash of Id.
-- Java 17 is installed by Homebrew but not on PATH -> Spark job sets JAVA_HOME itself.
-- Link-domain skew: `is_bolt_domain` was a top-5 SHAP feature, but it describes where the dataset hosted the file,
-  and an upload has no link -> removed, text model retrained (val SROCC 0.388 -> 0.374).
-  *Learning:* before training, ask of every feature "can the app compute this from an upload, the same way?"
-- LightGBM + FAISS crash (exit 139, no Python error): on macOS, `faiss` ships its own copy of OpenMP
-  (`libomp.dylib`); LightGBM loads a different one; with both in one process, LightGBM training segfaults.
-  `faulthandler` showed the crash inside LightGBM. Fix: never import both in one process; the app's look-alike
-  search uses plain NumPy (3,136 vectors: exact and fast); FAISS only in the near-duplicate scan.
-  *Learning:* a silent exit 139 is a native crash; `python -X faulthandler` shows where.
-- PyTorch + LightGBM hang: Phase E stopped at row G with 0% CPU. `sample <pid>` showed PyTorch waiting in an
-  OpenMP barrier while a second libomp (LightGBM's) was loaded. Same root cause as the FAISS crash, different
-  symptom. Fix: the PyTorch model runs in its own child process (`models/fusion.py`), fed through Parquet files;
-  a test checks that module never loads LightGBM.
-  *Learning:* a process at 0% CPU that never finishes is waiting, not working; a stack sample shows on what.
-- The FAISS crash came back in pytest (the STOP, 5 Dec): conftest imported FAISS first, which protected small
-  LightGBM work but not loading the real model. Fix: FAISS tests run in a child process; a test checks the app
-  and training never load FAISS. *Learning:* a workaround that "seems fine" isn't a fix; follow the rule fully.
-- Parity test fed cleaned text: hashtags are counted before stripping, so cleaned text lost one. The test now
-  reads the raw CSV text (read-only), like a user's input. *Learning:* parity tests must start from raw input.
-- Whisper not reproducible: on ~38% of videos Whisper fell back to random sampling (temperature 1.0), so stored
-  transcripts differ from a re-run; and mlx-whisper is macOS-only. Speech dropped from the served model (+0.008
-  only). *Learning:* check that every model input can be recomputed identically before trusting its gain.
-- Schedule: the STOP pause and the Whisper investigation used most of the afternoon; T6-T10 were cut (above).
-- Spark couldn't resolve this Mac's hostname -> bind the driver to localhost.
-- MLflow 3 refuses a plain folder store -> local SQLite file in mlruns/.
-- LightGBM needed libomp -> `brew install libomp`.
-- YouTube Trending archive answers automated requests with HTTP 403 -> Spark job uses our own data.
-- Handcrafted extraction took 1.9 h, not the estimated 30-45 min (about 6 s per video per worker; not profiled) -> it saved progress, so no harm.
-- transformers 5 changed CLIP's `get_image_features` to return an object -> use its `pooler_output`.
-- CLIP frame grabbing ran at 0.3 videos/s (8 ffmpeg calls in a row per video) -> 4 threads, 0.6 videos/s.
-- Near-duplicates just below the threshold (CLIP 0.95-0.97) are different videos by the same creator, not reposts.
-  The dataset has no creator Id, so a creator can appear in train and test -> listed as a limitation.
+Numbered in the order they happened. *Learning* = the lesson to remember.
+
+1. About 2/3 of Snapchat links were dead, more often for high-ECR videos -> downloaded from the Hugging Face
+   mirror. *Learning:* missing data is rarely random; check who is missing before using the survivors.
+2. The `.gitignore` pattern `data/` also hid `src/virallens/data/` -> anchored to `/data/`.
+   *Learning:* a leading slash makes a gitignore pattern match only at the repo root.
+3. `train_test_split(random_state=42)` put 4,466 of 4,500 subset videos in train (same random sequence as the
+   subset sampling) -> split by a hash of Id. *Learning:* reusing one seed for two random steps can couple them.
+4. Java 17 installed by Homebrew but not on PATH -> the Spark job sets JAVA_HOME itself.
+5. Spark couldn't resolve this Mac's hostname -> bind the driver to localhost.
+6. MLflow 3 refuses a plain folder store -> a local SQLite file in mlruns/.
+7. LightGBM needed libomp -> `brew install libomp`.
+8. The YouTube Trending archive answers automated requests with HTTP 403 -> the Spark job uses our own data.
+9. Hand-made feature extraction took 1.9 h, not the estimated 30-45 min (about 6 s per video per worker) -> it
+   saved progress in parts. *Learning:* time 20 items before estimating 4,500.
+10. transformers 5 changed CLIP's `get_image_features` to return an object -> use its `pooler_output`.
+    *Learning:* pin library versions; a major upgrade can change outputs silently.
+11. CLIP frame grabbing ran at 0.3 videos/s (8 ffmpeg calls in a row per video) -> 4 threads, 0.6 videos/s.
+12. D4 slowdown: on 4 Dec, Whisper saved only 848 videos in about 11 hours, in bursts with gaps of hours
+    (parts at 01:43, then 09:02, then 11:22; the cause wasn't recorded: sleep or a stopped run are likely);
+    resumed on 5 Dec with `caffeinate`, the other 3,652 took 52 min at 1.16 videos/s.
+    *Learning:* run long jobs with nohup + caffeinate + a log, and check the rate in the first minutes.
+13. The "3,652 Whisper" confusion: the resumed run printed "to do: 3652", which looked like 848 videos had no
+    Whisper. It counts only what's left: all 4,500 have a Whisper run (891 without confident speech).
+    *Learning:* a resumable job's counter means "remaining", not "total"; check the output table itself.
+14. Postponed installs: the serving packages (FastAPI, Celery, torch, transformers, ...) were installed only after
+    D4 finished, so the long job's environment didn't change under it; uv.lock was updated afterwards.
+    *Learning:* don't change a Python environment while a long job is using it.
+15. Empty pinned screenshots: element screenshots of pinned (scroll-locked) sections captured the empty spacer ->
+    viewport screenshots after a slow scroll-through. *Learning:* screenshot what a visitor sees, not the DOM box.
+16. 5 px chart text: the data-story chart's SVG scaled down on phones until its labels were about 5 px -> font sizes
+    scale with the chart, and labels that would collide are hidden on phones (the caption says the same).
+    *Learning:* check every chart at 390 px; SVG text shrinks with the drawing.
+17. The 112 MB repo: screenshots plus unreachable data blobs from an earlier staging made `.git` 112 MB -> only ~6
+    README screenshots tracked, history rewritten, `reflog expire` + `gc --prune=now`: now 3.2 MB.
+    *Learning:* `git rm` doesn't shrink history; check `git count-objects -vH` before pushing.
+18. Link-domain skew: `is_bolt_domain` was a top-5 SHAP feature, but it describes where the dataset hosted the
+    file, and an upload has no link -> removed, text model retrained (val Spearman 0.388 -> 0.374).
+    *Learning:* before training, ask of every feature "can the app compute this from an upload, the same way?"
+19. Same creator across splits: near-duplicates just below the threshold (CLIP 0.95-0.97) are different videos by
+    the same creator. The dataset has no creator Id -> measured (0.581 without look-alikes vs 0.609) and listed as
+    a limit. *Learning:* a random split by item can leak through the person who made the items.
+20. The parity test fed cleaned text: hashtags are counted before whitespace is stripped, so cleaned text lost one
+    -> the test reads the raw CSV text (read-only), like a user's input. *Learning:* parity tests start from raw input.
+21. Schedule overrun (5 Dec): the STOP pause and the Whisper investigation used most of the afternoon; T6-T10 moved
+    to the evening (LONG RUN 5). *Learning:* a STOP rule costs time, but it caught a real serving problem.
+22. Whisper not reproducible: on ~38% of videos Whisper fell back to random sampling (temperature 1.0), so stored
+    transcripts differ from a re-run; and mlx-whisper is macOS-only, so a Linux server would get "no speech" for
+    every upload -> speech dropped from the served model (+0.008 only); E served, F kept in the ablation.
+    *Learning:* check that every model input can be recomputed identically, on the server's OS, before
+    trusting its gain.
+23. The PyTorch / FAISS / LightGBM process split: on macOS each brings its own OpenMP library. FAISS + LightGBM
+    crashed (exit 139; `faulthandler` showed LightGBM), PyTorch + LightGBM hung forever at 0% CPU (`sample <pid>`
+    showed an OpenMP barrier), and loading FAISS first in pytest protected small tests but crashed when loading the
+    real model (the STOP) -> they never share a process: NumPy search in the app, PyTorch and the FAISS tests in
+    child processes, and tests that check the app and training never load FAISS.
+    *Learning:* a silent exit 139 is a native crash and 0% CPU forever is a wait; a workaround that "seems fine"
+    isn't a fix.
+24. The ffmpeg export hang: the robustness test's 1080p "phone export" sat at 100% CPU forever on a 5 s clip and
+    ignored SIGTERM. Splitting the command into parts showed only one combination failed: ffmpeg 9.1's built-in AAC
+    encoder at 48 kHz/192k on some files -> the Mac's AudioToolbox/VideoToolbox encoders, output capped with -t,
+    exports made before the models load, 60 s timeout each. *Learning:* bisect a failing command by removing one
+    option at a time; and make test inputs before the heavy part of the test.
+25. The workflow-permission push: GitHub refused the push because the stored credential lacks the `workflow`
+    scope needed to change `.github/workflows/ci.yml`, and `gh` wasn't logged in -> commits kept local until Manan
+    fixes the login. *Learning:* CI files need extra token permission; check `gh auth status` before a release push.
+26. The LLM tip leaked a field name ("... (effect_points: 27.9)") -> tips with field names or JSON brackets fall back
+    to the rule-based tips (test). *Learning:* validate an LLM's output for form, not only for facts.
+27. Docker on this Mac: no Docker Desktop (colima instead), no compose plugin, and a leftover Desktop credential
+    helper in ~/.docker/config.json -> installed docker-compose and buildx with Homebrew and used a project-only
+    Docker config (logs/docker_env.sh) instead of editing the user's. *Learning:* check `docker info` and
+    `docker compose version` first; keep tool fixes local to the project.

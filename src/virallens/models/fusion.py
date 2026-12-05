@@ -154,7 +154,12 @@ def save(result: dict, path: Path = MODEL_OUT) -> None:
 def run_grid(folder: Path) -> None:
     """Try each setting in job.json, keep the best on val SROCC, save it, write result.json."""
     job = json.loads((folder / "job.json").read_text())
-    parts = {s: pd.read_parquet(folder / f"{s}.parquet") for s in ("train", "val")}
+    # test.parquet is only there for the final report (models/report_all.py): never used for choosing
+    parts = {
+        s: pd.read_parquet(folder / f"{s}.parquet")
+        for s in ("train", "val", "test")
+        if (folder / f"{s}.parquet").exists()
+    }
     tried, best = [], None
     for g in job["grid"]:
         r = fit(parts, job["handcrafted"], **g)
@@ -165,6 +170,8 @@ def run_grid(folder: Path) -> None:
             best = (r, v["srocc"])
     save(best[0])
     out = {"tried": tried, "settings": best[0]["settings"], "val_pred": best[0]["val_pred"].tolist()}
+    if "test" in parts:
+        out["test_pred"] = predict(best[0]["model"], best[0]["X"]["test"]).tolist()
     (folder / "result.json").write_text(json.dumps(out))
 
 
