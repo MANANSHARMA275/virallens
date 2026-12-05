@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 
 import LazyCanvas from "@/components/three/LazyCanvas";
-import { gsap, ScrollTrigger } from "@/lib/gsap";
+import { onGsap } from "@/lib/gsap";
 import { useIsMobile, useReducedMotion } from "@/lib/hooks";
 
 // Three.js only runs in the browser and is large: load it after the page, in its own chunk.
@@ -34,43 +34,46 @@ export default function Hero() {
   const reduced = useReducedMotion();
   const mobile = useIsMobile();
   const [halftone, setHalftone] = useState(0);
+  const [sceneOn, setSceneOn] = useState(false); // the 3D scene has started: fade the poster out
 
   useEffect(() => {
-    const ctx = gsap.context(() => {
-      ScrollTrigger.create({
-        trigger: section.current,
-        start: "top top",
-        end: "bottom bottom",
-        scrub: true,
-        onUpdate: (st) => {
-          progress.current = st.progress;
-          // Past a third of the way, the phone's screen turns to halftone dots.
-          const h = st.progress > 0.32 ? 1 : 0;
-          setHalftone((prev) => (prev === h ? prev : h));
-          if (reduced || !title.current) return;
-          // Kinetic type: the faster you scroll, the more the headline skews and blurs (motion blur).
-          const v = gsap.utils.clamp(-1, 1, st.getVelocity() / 3000);
-          gsap.to(title.current, { skewY: v * 4, duration: 0.4, ease: "power3.out", overwrite: "auto" });
-        },
-      });
-      if (!reduced) {
-        gsap.to(title.current, {
-          scrollTrigger: { trigger: section.current, start: "top top", end: "bottom bottom", scrub: true },
-          yPercent: -18,
-          scale: 1.1,
-          filter: "blur(10px)",
-          opacity: 0.08,
-          ease: "none",
+    return onGsap(({ gsap, ScrollTrigger }) => {
+      const ctx = gsap.context(() => {
+        ScrollTrigger.create({
+          trigger: section.current,
+          start: "top top",
+          end: "bottom bottom",
+          scrub: true,
+          onUpdate: (st) => {
+            progress.current = st.progress;
+            // Past a third of the way, the phone's screen turns to halftone dots.
+            const h = st.progress > 0.32 ? 1 : 0;
+            setHalftone((prev) => (prev === h ? prev : h));
+            if (reduced || !title.current) return;
+            // Kinetic type: the faster you scroll, the more the headline skews and blurs (motion blur).
+            const v = gsap.utils.clamp(-1, 1, st.getVelocity() / 3000);
+            gsap.to(title.current, { skewY: v * 4, duration: 0.4, ease: "power3.out", overwrite: "auto" });
+          },
         });
-        gsap.to(".hero-copy", {
-          scrollTrigger: { trigger: section.current, start: "top top", end: "40% top", scrub: true },
-          y: -60,
-          opacity: 0,
-          ease: "none",
-        });
-      }
-    }, section);
-    return () => ctx.revert();
+        if (!reduced) {
+          gsap.to(title.current, {
+            scrollTrigger: { trigger: section.current, start: "top top", end: "bottom bottom", scrub: true },
+            yPercent: -18,
+            scale: 1.1,
+            filter: "blur(10px)",
+            opacity: 0.08,
+            ease: "none",
+          });
+          gsap.to(".hero-copy", {
+            scrollTrigger: { trigger: section.current, start: "top top", end: "40% top", scrub: true },
+            y: -60,
+            opacity: 0,
+            ease: "none",
+          });
+        }
+      }, section);
+      return () => ctx.revert();
+    });
   }, [reduced]);
 
   return (
@@ -78,7 +81,25 @@ export default function Hero() {
       <div className="sticky top-0 h-[100svh] min-h-[620px] overflow-hidden">
         <div className="grid-lines pointer-events-none absolute inset-0 opacity-60" />
         {mobile && <div className="halftone pointer-events-none absolute inset-0 opacity-70" />}
-        <LazyCanvas idle className="absolute inset-0" camera={{ position: [0, 0, 6], fov: 35 }}>
+        {/* The poster is in the HTML, so it paints first on every device. Desktop: the 3D scene replaces it
+            once it has started. Phones and weak devices (lib/device.ts): it stays, with a slow CSS drift. */}
+        <picture
+          className={`hero-poster pointer-events-none absolute inset-0 transition-opacity duration-700 ${sceneOn ? "opacity-0" : "opacity-100"}`}
+        >
+          <source media="(max-width: 768px)" srcSet="/media/hero-poster-mobile.webp" />
+          <img
+            src="/media/hero-poster.webp"
+            alt=""
+            fetchPriority="high"
+            decoding="async"
+            className="h-full w-full object-cover"
+          />
+        </picture>
+        <LazyCanvas
+          className="absolute inset-0"
+          camera={{ position: [0, 0, 6], fov: 35 }}
+          onCreated={() => window.setTimeout(() => setSceneOn(true), 400)}
+        >
           <HeroScene progress={progress} reduced={reduced} mobile={mobile} halftone={halftone} />
         </LazyCanvas>
 

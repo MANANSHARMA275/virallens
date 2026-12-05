@@ -76,8 +76,7 @@
   Push: not done (Manan is fixing the GitHub login); all commits are local.
 - Lighthouse (mobile, production build on :3000): performance 70, accessibility 96, best practices 100, SEO 100;
   LCP 0.8 s, CLS 0, but Total Blocking Time 5.7 s (three.js hero + scroll animations on the main thread).
-  Next step if needed: load the 3D hero after first paint / skip it on phones. Vertical architecture diagram
-  for phones: not done (optional).
+  -> done in P4 below.
 - T6 parity test (10 val videos): handcrafted, text, CLIP (cosine >= 0.999) and text score match; predictions
   mean difference 0.0047, max 0.022. README and docs/learn/STUDY_GUIDE.md written.
 - P1 (6 Dec) ffmpeg 9.1 in the image: static BtbN build `n9.1-10-g918444b930` (release autobuild-2026-12-05-12-43),
@@ -98,6 +97,19 @@
   plain HTTP: a forged `X-Forwarded-For: 6.6.6.6` through Caddy -> the API saw the real client (Caddy overwrites
   the header); a forged header sent straight to the API from another container -> ignored (the API saw that
   container's own address). The rate limit keys on that address. Explained in deploy/README.md section 7.
+- P4 (6 Dec) mobile speed. Lighthouse mobile is noisy on this Mac (same build: 76 / 90 / 91 / 95), so 3+ runs
+  each. Before (median): performance ~90, TBT ~390 ms (260-1,170), LCP 0.8 s, accessibility 96. After, all 3
+  runs: **performance 100, TBT 10-20 ms**, LCP 0.8 s, CLS 0, accessibility 96, best practices 100. (The 70 /
+  5.7 s from 5 Dec was measured while the Docker stack was running: a busy CPU inflates TBT.)
+  Bundle (JS the home page loads up front, gzip): **520 KB -> 233 KB**. Before, three.js (232 KB) and a chunk with
+  three.js + GSAP + ScrollTrigger + Lenis (93 KB) loaded up front, because `LazyCanvas` imported
+  react-three-fiber's Canvas statically. After: three.js only loads on desktop when a scene is near the screen
+  (dynamic import, ssr: false, browser idle); GSAP/ScrollTrigger and Lenis load on demand; Lenis is off on touch
+  devices. Lite mode (phone-sized or touch screen, reduced motion, Save-Data, <= 4 GB memory or <= 4 cores):
+  hero poster (WebP, 19 KB phone / 97 KB desktop, captured from the 3D scene) with a CSS drift; Analyze/Compare
+  show the visitor's own video in a CSS phone frame; desktop keeps the full 3D (poster fades out once the
+  scene starts). `?3d=1` / `?3d=0` force either mode. Phone architecture diagram: vertical HTML flows instead of
+  a sideways-scrolling SVG. Checked at 1440 and 390 px: no console errors, 3D on desktop, poster on the phone.
 
 ## In progress / next
 - Not done today (ran out of time after the STOP and the Whisper investigation): the real-stack run (API +

@@ -6,7 +6,7 @@ import Counter from "@/components/ui/Counter";
 import SectionIntro from "@/components/ui/SectionIntro";
 import { Ph } from "@/components/ui/Placeholder";
 import { PLACEHOLDER, site } from "@/lib/site";
-import { gsap } from "@/lib/gsap";
+import { onGsap } from "@/lib/gsap";
 import { useIsMobile, useReducedMotion } from "@/lib/hooks";
 
 const D = site.dataset;
@@ -25,13 +25,15 @@ export default function DataStory() {
 
   useEffect(() => {
     if (reduced) return;
-    const ctx = gsap.context(() => {
-      const st = { trigger: ".dead-chart", start: "top 75%", end: "bottom 55%", scrub: 0.5 };
-      gsap.from(".dead-bar", { scaleY: 0, transformOrigin: "50% 100%", stagger: 0.08, ease: "none", scrollTrigger: st });
-      gsap.fromTo(".dead-line", { strokeDashoffset: 1 }, { strokeDashoffset: 0, ease: "none", scrollTrigger: st });
-      gsap.from(".dead-dot", { scale: 0, transformOrigin: "50% 50%", stagger: 0.08, ease: "none", scrollTrigger: st });
-    }, ref);
-    return () => ctx.revert();
+    return onGsap(({ gsap }) => {
+      const ctx = gsap.context(() => {
+        const st = { trigger: ".dead-chart", start: "top 75%", end: "bottom 55%", scrub: 0.5 };
+        gsap.from(".dead-bar", { scaleY: 0, transformOrigin: "50% 100%", stagger: 0.08, ease: "none", scrollTrigger: st });
+        gsap.fromTo(".dead-line", { strokeDashoffset: 1 }, { strokeDashoffset: 0, ease: "none", scrollTrigger: st });
+        gsap.from(".dead-dot", { scale: 0, transformOrigin: "50% 50%", stagger: 0.08, ease: "none", scrollTrigger: st });
+      }, ref);
+      return () => ctx.revert();
+    });
   }, [reduced]);
 
   const stats = [

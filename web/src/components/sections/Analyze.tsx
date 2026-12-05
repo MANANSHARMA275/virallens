@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 
 import LazyCanvas from "@/components/three/LazyCanvas";
+import LitePhone from "@/components/ui/LitePhone";
 import Dropzone from "@/components/ui/Dropzone";
 import ResultView from "@/components/ui/ResultView";
 import SectionIntro from "@/components/ui/SectionIntro";
@@ -114,7 +115,15 @@ export default function Analyze() {
 
         <div className="relative h-[440px] md:col-span-6 md:h-[560px]">
           <div className="halftone absolute inset-0 rounded-3xl opacity-40" />
-          <LazyCanvas className="absolute inset-0" camera={{ position: [0, 0, 5.2], fov: 35 }}>
+          <LazyCanvas
+            className="absolute inset-0"
+            camera={{ position: [0, 0, 5.2], fov: 35 }}
+            fallback={
+              <div className="flex h-full items-center justify-center py-6">
+                <LitePhone video={video} scan={busy} glow={phase === "done" ? 0.6 : 0} />
+              </div>
+            }
+          >
             <StageScene reduced={reduced} phones={[{ video, scan: busy, lift: 0, glow: phase === "done" ? 0.6 : 0 }]} />
           </LazyCanvas>
           {!file && (

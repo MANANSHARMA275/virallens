@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 
 import LazyCanvas from "@/components/three/LazyCanvas";
+import LitePhone from "@/components/ui/LitePhone";
 import Dropzone from "@/components/ui/Dropzone";
 import { BigNumber, RangeBar } from "@/components/ui/ResultView";
 import SectionIntro from "@/components/ui/SectionIntro";
@@ -70,7 +71,16 @@ export default function Compare() {
 
       <form onSubmit={submit} className="mx-auto mt-16 max-w-[1400px] px-6 md:px-10">
         <div className="relative h-[380px] md:h-[520px]">
-          <LazyCanvas className="absolute inset-0" camera={{ position: [0, 0.15, 5.6], fov: 35 }}>
+          <LazyCanvas
+            className="absolute inset-0"
+            camera={{ position: [0, 0.15, 5.6], fov: 35 }}
+            fallback={
+              <div className="flex h-full items-center justify-center gap-6 py-10">
+                <LitePhone video={urlA} scan={busy} lift={lift("a")} glow={glow("a")} />
+                <LitePhone video={urlB} scan={busy} lift={lift("b")} glow={glow("b")} />
+              </div>
+            }
+          >
             <StageScene
               reduced={reduced}
               phones={[
