@@ -68,6 +68,12 @@
   changed after 7.x; every Python library is the same version. Planned fix (not applied): install ffmpeg 9.1
   in the image from BtbN's static builds; the download of that prebuilt binary was refused by the
   permission check, so it waits for Manan's decision (see the final report).
+- R7 docs: README (val + test for every row on the same videos, parity, robustness, limits, 2025 challenge),
+  MODEL_CARD.md, DATA_CARD update, deploy/README.md, docs/RESUME.md, docs/INTERVIEW_PREP.md (40 Q&As),
+  docs/DEMO_SCRIPT.md (2 min), problems 1-27 above, STUDY_GUIDE problems 22-25.
+- R8 fresh clone (local clone into /tmp, README mock steps): works (website 200, mock analysis done), after one
+  README fix: plain `uv run` re-installed the research stack (88 packages) -> README uses `uv run --no-sync`.
+  Push: not done (Manan is fixing the GitHub login); all commits are local.
 - T6 parity test (10 val videos): handcrafted, text, CLIP (cosine >= 0.999) and text score match; predictions
   mean difference 0.0047, max 0.022. README and docs/learn/STUDY_GUIDE.md written.
 

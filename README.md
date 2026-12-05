@@ -91,8 +91,8 @@ Needs Python 3.12 with [uv](https://docs.astral.sh/uv/), Node 22 with pnpm, and 
 **1. Website only, with a mock API (no models, no data, about 2 minutes):**
 
 ```bash
-uv sync --no-default-groups --group dev        # serving packages + test tools
-uv run uvicorn virallens.serving.mock_api:app --port 8000 &
+uv sync --no-default-groups --group dev        # serving packages + test tools (not the research stack)
+uv run --no-sync uvicorn virallens.serving.mock_api:app --port 8000 &   # --no-sync: keep that small install
 cd web && pnpm install && pnpm dev               # http://localhost:3000
 ```
 
@@ -102,8 +102,8 @@ with `uv run python -m virallens.models.final`, or copy it from a machine that h
 ```bash
 cp .env.example .env                             # then edit it
 redis-server &                                   # the job queue
-uv run uvicorn virallens.serving.api:app --port 8000 &
-uv run celery -A virallens.serving.worker worker --concurrency 1 &
+uv run --no-sync uvicorn virallens.serving.api:app --port 8000 &
+uv run --no-sync celery -A virallens.serving.worker worker --concurrency 1 &
 cd web && pnpm dev
 ```
 
@@ -113,7 +113,7 @@ cd web && pnpm dev
 cp .env.example .env && docker compose up --build   # website :3000, API :8000/docs
 ```
 
-**Tests:** `uv run pytest -m "not slow"` (fast, runs in CI). The slow parity and robustness tests need
+**Tests:** `uv run --no-sync pytest -m "not slow"` (fast, runs in CI). The slow parity and robustness tests need
 the data and models: `uv run pytest -m slow -s`.
 
 ## Honest limits
