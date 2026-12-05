@@ -18,8 +18,9 @@ Measured with `docker stats` on the full stack (5 Dec, after 3 analyses + 1 comp
 
 About **1.6 GB** for the backend, plus ~0.5 GB for Ubuntu and Docker, plus peaks while a video is decoded.
 - **Recommended: t4g.medium** (2 vCPU, 4 GB, ARM): about **$25/month**, or t3.medium (x86) about $30/month.
-- **Disk:** 30 GB gp3 (about $2.40/month). The backend image is large (the Python environment alone is
-  2.0 GB: PyTorch for CLIP) and the CLIP/MiniLM weights add 1.3 GB.
+- **Disk:** 30 GB gp3 (about $2.40/month). The backend image is 3.7 GB (the Python environment is 2.0 GB, of
+  which CPU-only PyTorch for CLIP is 0.7 GB; no CUDA), the CLIP/MiniLM weights add 1.3 GB, and Docker's build
+  cache adds a few GB more while building on the server.
 - **Public IP:** AWS charges for every public IPv4 address, about $3.60/month.
 - **Tips:** keep the server's default **rule-based** tips (`LLM_PROVIDER=template`). A local LLM (Ollama with
   llama3.2:3b) needs about 2.5 GB more, so a t4g.large (8 GB, about $49/month), and the first tip after a
