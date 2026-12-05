@@ -74,6 +74,10 @@
 - R8 fresh clone (local clone into /tmp, README mock steps): works (website 200, mock analysis done), after one
   README fix: plain `uv run` re-installed the research stack (88 packages) -> README uses `uv run --no-sync`.
   Push: not done (Manan is fixing the GitHub login); all commits are local.
+- Lighthouse (mobile, production build on :3000): performance 70, accessibility 96, best practices 100, SEO 100;
+  LCP 0.8 s, CLS 0, but Total Blocking Time 5.7 s (three.js hero + scroll animations on the main thread).
+  Next step if needed: load the 3D hero after first paint / skip it on phones. Vertical architecture diagram
+  for phones: not done (optional).
 - T6 parity test (10 val videos): handcrafted, text, CLIP (cosine >= 0.999) and text score match; predictions
   mean difference 0.0047, max 0.022. README and docs/learn/STUDY_GUIDE.md written.
 
