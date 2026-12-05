@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Compare two edits" };
+import CompareTool from "@/components/tools/CompareTool";
 
-// Stub (D1): the real page comes in a later step of the redesign.
+export const metadata: Metadata = {
+  title: "Compare two edits",
+  description: "Two versions of one video, one playhead through both, and a verdict that says when it's too close to call.",
+};
+
 export default function ComparePage() {
-  return (
-    <div className="mx-auto max-w-[1280px] px-5 py-16 md:px-8">
-      <h1 className="heading text-2xl">Compare two edits</h1>
-    </div>
-  );
+  return <CompareTool />;
 }

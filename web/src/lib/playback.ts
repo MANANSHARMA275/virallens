@@ -128,3 +128,61 @@ export function useSeenOnce<T extends Element>(): [React.RefObject<T | null>, bo
   }, [seen]);
   return [ref, seen];
 }
+
+/**
+ * ONE playhead for several <video>s (the compare page). The first video that exists is the leader: `time`
+ * follows it, and the others are nudged back into step whenever they drift more than a tenth of a second
+ * (two videos started together slowly drift apart; seeking every frame would stutter).
+ */
+export function useLinkedClock(videos: React.RefObject<HTMLVideoElement | null>[]) {
+  const [time, setTime] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  // The array is new on every render; the refs inside it are stable, so keep the latest list in a ref.
+  const list = useRef(videos);
+  useEffect(() => {
+    list.current = videos;
+  });
+  const all = () => list.current.map((r) => r.current).filter((v): v is HTMLVideoElement => v != null);
+
+  useEffect(() => {
+    if (!playing) return;
+    let raf = 0;
+    const tick = () => {
+      const [lead, ...rest] = all();
+      if (!lead) return;
+      const t = lead.currentTime;
+      if (t >= WINDOW || lead.ended) {
+        all().forEach((v) => v.pause());
+        setPlaying(false);
+        setTime(Math.min(WINDOW, t));
+        return;
+      }
+      for (const v of rest) if (Math.abs(v.currentTime - t) > 0.1 && t < (v.duration || WINDOW)) setVideoTime(v, t);
+      setTime(t);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [playing]);
+
+  const seek = useCallback((t: number) => {
+    for (const v of all()) setVideoTime(v, Math.min(t, Math.max(0, (v.duration || WINDOW) - 0.05)));
+    setTime(t);
+  }, []);
+  const pause = useCallback(() => {
+    all().forEach((v) => v.pause());
+    setPlaying(false);
+  }, []);
+  const play = useCallback(() => {
+    const vs = all();
+    if (!vs.length) return;
+    const start = vs[0].currentTime >= WINDOW - 0.1 ? 0 : vs[0].currentTime;
+    vs.forEach((v) => setVideoTime(v, start));
+    void Promise.all(vs.map((v) => v.play())).then(
+      () => setPlaying(true),
+      () => setPlaying(false),
+    );
+  }, []);
+
+  return { time, playing, seek, play, pause };
+}

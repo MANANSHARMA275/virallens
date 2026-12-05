@@ -1,5 +1,7 @@
 "use client";
 
+import { useId } from "react";
+
 import type { AnalyzeResult } from "@/lib/api";
 import { useCountUp } from "@/lib/playback";
 
@@ -7,16 +9,27 @@ import { useCountUp } from "@/lib/playback";
  * a) The score in words, and the 80% range drawn as a band on a 0-100 axis. The band is the honest part:
  * a wide band means the model is unsure, and the sentence under it says so.
  */
-export default function ScoreBand({ result, animate = true }: { result: AnalyzeResult; animate?: boolean }) {
+export default function ScoreBand({
+  result,
+  animate = true,
+  title = "Hook score",
+  compact = false,
+}: {
+  result: AnalyzeResult;
+  animate?: boolean;
+  title?: string;
+  compact?: boolean; // the compare page shows two side by side
+}) {
   const shown = useCountUp(result.hook_percentile, animate);
+  const id = useId(); // two bands can be on one page
   const { low, high, level } = result.range;
   const width = high - low;
   return (
-    <section aria-labelledby="score-title">
-      <h2 id="score-title" className="text-sm text-muted">
-        Hook score
+    <section aria-labelledby={id}>
+      <h2 id={id} className="text-sm text-muted">
+        {title}
       </h2>
-      <p className="heading mt-1 text-xl md:text-2xl">
+      <p className={`heading mt-1 ${compact ? "text-lg md:text-xl" : "text-xl md:text-2xl"}`}>
         Better than about <span className="num">{shown}%</span> of videos in the dataset
       </p>
 
@@ -37,7 +50,9 @@ export default function ScoreBand({ result, animate = true }: { result: AnalyzeR
       </div>
       <p className="mt-2 text-sm text-muted">
         {level}% range: <span className="num text-fg">{low}</span> to <span className="num text-fg">{high}</span>.{" "}
-        {width >= 60
+        {compact
+          ? null
+          : width >= 60
           ? "A wide range: the model is unsure about this video."
           : width >= 35
             ? "For about 8 in 10 videos, the true score lands inside a range like this."
