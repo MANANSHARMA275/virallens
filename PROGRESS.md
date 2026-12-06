@@ -162,9 +162,13 @@
   35 screenshots -> ~/Desktop/final-screens-v2.zip. gsap and motion removed; the one allowed video is now
   `web/public/media/countdown.mp4`.
 ## In progress / next
-- The website redesign is pushed (CI green on 5ee56e8). Next: deploy the API and worker (deploy/README.md;
-  production rate limit 10 per IP per hour, checked by tests/test_rate_limit_default.py), then the website on Vercel.
-- Optional later: data/videos can be deleted once the parity kit has been built for the server (not deleted).
+- LIVE since 6 Dec: website https://virallens-kappa.vercel.app (Vercel project "virallens", root directory
+  web, redeploys on every push to main), API https://3-108-21-240.sslip.io/health (EC2 t4g.small, Arm,
+  2 GB RAM + 4 GB swap, Ubuntu 24.04, Caddy + Let's Encrypt). Parity test on the server: 5 passed, mean
+  0.00473, max 0.0217. Image build 4 min (peak 736 MB RAM). Analysis 12.4 s on the worker (16 s for the
+  visitor), compare of two short clips 5.3 s. Idle: worker ~0.5-0.8 GB, api 44 MB, caddy 22 MB, postgres
+  18 MB, redis 9 MB. The same AWS account runs another project's server (mineralaw-v1): never touch it.
+- Optional later: data/videos can be deleted now that the server parity test has passed (not deleted).
 
 ## Key numbers
 - train 106,192 / val_data 6,000 rows; no duplicate Ids; no Ids shared between files.
