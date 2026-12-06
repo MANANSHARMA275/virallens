@@ -46,3 +46,7 @@ docs/screenshots/*/
 
 # Parity kit for the server check (other people's videos and text): never commit
 parity-kit/
+
+# The parity kit (deploy/README.md section 10): validation videos and their text, made for one server check
+# and deleted straight after. Never commit it.
+/parity-kit/
