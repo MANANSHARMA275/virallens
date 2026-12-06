@@ -165,10 +165,12 @@ passes like on the Mac (mean 0.0047, max 0.022; 6 Dec).
 ## 10. Last step: run the parity test ON the server
 The server can compute features slightly differently from the Mac (x86 vs ARM, another CPU's maths
 library), so check it there, once, with a small **parity kit**: 10 validation videos (15 MB), the features
-and predictions training stored for them, and their titles/descriptions.
+and predictions training stored for them, and their titles/descriptions. A permanent copy lives on the Mac
+in `parity-kit/` (git-ignored), so this check still works after `data/videos` is deleted to free disk space.
 ```bash
-# 1. on your Mac, from the project folder: build the kit and copy it over
-uv run --no-sync python -m virallens.parity_kit build parity-kit
+# 1. on your Mac, from the project folder: copy the kit over (build it only if parity-kit/ is missing;
+#    building needs data/videos)
+# uv run --no-sync python -m virallens.parity_kit build parity-kit
 rsync -avz -e "ssh -i your-key.pem" parity-kit ubuntu@<elastic-ip>:~/
 
 # 2. on the server, in ~/virallens: run the test inside the worker image (installs pytest for this run only)
@@ -177,10 +179,10 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml run --rm 
   sh -c "uv pip install -q --python /opt/venv/bin/python pytest && \
          python -m pytest -m slow -s -q -p no:cacheprovider tests/test_serving_skew.py"
 
-# 3. delete the kit from BOTH machines (other people's videos and text; never commit it)
+# 3. delete the kit from the server (other people's videos and text); keep the Mac copy, never commit it
 rm -rf ~/parity-kit                     # on the server
-rm -rf parity-kit                       # on your Mac
 ```
+On the Mac, the same check without data/videos: `PARITY_DATA=parity-kit uv run pytest -m slow -s -q tests/test_serving_skew.py`.
 Pass = `5 passed` and a mean prediction difference <= 0.005 (on the Mac and in Docker on the Mac: 0.0047).
 If it fails, don't go live: note which test failed and the printed differences, and compare with the Mac.
 

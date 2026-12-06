@@ -35,6 +35,11 @@ pytestmark = [
         not (FEAT / "final_preds.parquet").exists() or not (ROOT / "models/serving/meta.json").exists(),
         reason="needs data/features and models/serving (run models.final first)",
     ),
+    # It needs 20 original videos, more than the parity kit keeps, so without data/videos it can't run.
+    pytest.mark.skipif(
+        not (ROOT / "data" / "videos").is_dir(),
+        reason="data/videos is missing (deleted to free disk space): re-download with virallens.data.download",
+    ),
 ]
 
 
