@@ -42,6 +42,9 @@ credits run out**, whichever comes first.
 - **t4g.medium is not on that list.** AWS's pages don't say in one sentence that the Free plan refuses it,
   but they say the Free plan is "limited from accessing a subset of AWS services and offerings"; expect the
   launch to be refused until you upgrade to the Paid plan.
+- **Measured on a t4g.small (2 GB, Arm) with the 4 GB swap file, 6 Dec:** it works for a demo with few
+  visitors. Build 4 min (peak 736 MB RAM); an analysis 12.4 s on the worker; the idle worker keeps part of
+  its models in swap. The live server runs on this; a 4 GB machine is still the comfortable choice.
 - **Which one fits ~1.65 GB:** the *.small types have 2 GB, which is too tight (1.65 GB for the app + about
   0.5 GB for Ubuntu and Docker; the swap file would make every analysis crawl). The smallest eligible type
   with room is **c7i-flex.large: 2 vCPU, 4 GB, x86 (Intel)**. m7i-flex.large (8 GB, x86) only if you want a
