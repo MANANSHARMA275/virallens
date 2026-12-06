@@ -5,7 +5,9 @@
 Why: the parity test (tests/test_serving_skew.py) checks that the app computes the same features and
 predictions as training. On the Mac it reads the full data/ folder (gigabytes, never copied to a server).
 A server can differ from the Mac (x86 vs ARM, another ffmpeg build), so the last deploy step runs the test
-THERE, on just these 10 videos, and then deletes the kit (see deploy/README.md).
+THERE, on just these 10 videos, and then deletes the server's copy (see deploy/README.md). The Mac keeps
+its copy in parity-kit/ (git-ignored): data/videos may be deleted to free disk space, and this kit is then
+the only way to run the check. Building needs data/videos.
 
 The kit mirrors the data/ layout, filtered to the same 10 Ids the test picks:
     parity-kit/raw/train_data.csv          Id, Title, Description of the 10 videos (as a user would type them)

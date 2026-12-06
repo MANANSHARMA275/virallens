@@ -168,7 +168,9 @@
   0.00473, max 0.0217. Image build 4 min (peak 736 MB RAM). Analysis 12.4 s on the worker (16 s for the
   visitor), compare of two short clips 5.3 s. Idle: worker ~0.5-0.8 GB, api 44 MB, caddy 22 MB, postgres
   18 MB, redis 9 MB. The same AWS account runs another project's server (mineralaw-v1): never touch it.
-- Optional later: data/videos can be deleted now that the server parity test has passed (not deleted).
+- 6 Dec: permanent parity kit in parity-kit/ (git-ignored, 15 MB; passes with data/videos hidden: mean
+  0.00473, max 0.0217), so data/videos (6.1 GB) can be deleted. Without it the parity test needs
+  PARITY_DATA=parity-kit and the robustness test skips (it needs 20 original videos).
 
 ## Key numbers
 - train 106,192 / val_data 6,000 rows; no duplicate Ids; no Ids shared between files.

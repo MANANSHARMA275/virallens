@@ -32,6 +32,11 @@ pytestmark = [
         not (FEAT / "final_preds.parquet").exists() or not (BUNDLE / "meta.json").exists(),
         reason="needs data/features (or PARITY_DATA) and models/serving (run models.final first)",
     ),
+    # The video files may be deleted to free disk space (6 GB); the 10 the test needs are kept in parity-kit/.
+    pytest.mark.skipif(
+        not (DATA / "videos").is_dir(),
+        reason=f"{DATA / 'videos'} is missing: run with PARITY_DATA=parity-kit (python -m virallens.parity_kit)",
+    ),
 ]
 
 
